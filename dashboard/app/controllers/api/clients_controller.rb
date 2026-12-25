@@ -4,7 +4,7 @@ require "securerandom"
 
 module Api
   class ClientsController < ApplicationController
-    skip_forgery_protection
+    after_action -> { DockerService.forget_status }, only: %i[start stop restart]
 
     ALLOWED_PASTE_TYPES = {
       "image/png"  => "png",

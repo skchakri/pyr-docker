@@ -1,247 +1,168 @@
 # frozen_string_literal: true
 
+require "open3"
+
 module Api
+  # Skills, plugins and MCP servers of the Claude Code installation on this machine.
+  # Reads Claude's own files. Changes go through the `claude` command where it has one,
+  # because running Claude sessions write to the same files.
   class ManagerController < ApplicationController
     CLAUDE_DIR    = Pathname.new(Dir.home) / ".claude"
     SETTINGS_FILE = CLAUDE_DIR / "settings.json"
     SKILLS_DIR    = CLAUDE_DIR / "skills"
-    HISTORY_FILE  = CLAUDE_DIR / "history.jsonl"
+    MCP_FILE      = Pathname.new(Dir.home) / ".claude.json" # Claude ignores mcpServers in settings.json
 
-    SKILL_SIGNALS = {
-      "stripe"       => [ "stripe-billing",   "Stripe payments detected in your prompts" ],
-      "billing"      => [ "stripe-billing",   "Billing work detected in your prompts" ],
-      "subscription" => [ "stripe-billing",   "Subscription logic detected" ],
-      "deploy"       => [ "kamal-deploy",     "Deployment prompts detected" ],
-      "kamal"        => [ "kamal-deploy",     "Kamal deploy prompts detected" ],
-      "hotwire"      => [ "rails-hotwire",    "Hotwire usage detected" ],
-      "turbo"        => [ "rails-hotwire",    "Turbo frame/stream usage detected" ],
-      "stimulus"     => [ "rails-hotwire",    "Stimulus controller usage detected" ],
-      "chrome"       => [ "chrome-extension", "Browser extension work detected" ],
-      "extension"    => [ "chrome-extension", "Extension development detected" ],
-      "embedding"    => [ "rag-embeddings",   "Embedding/RAG work detected" ],
-      "pgvector"     => [ "rag-embeddings",   "pgvector usage detected" ],
-      "vector"       => [ "rag-embeddings",   "Vector search detected" ],
-      "security"     => [ "rails-security",   "Security-related prompts detected" ],
-      "brakeman"     => [ "rails-security",   "Brakeman scan detected" ],
-      "android"      => [ "android-dev",      "Android development detected" ],
-      "kotlin"       => [ "android-dev",      "Kotlin/Android work detected" ],
-      "error"        => [ "fix-errors",       "Error-fixing prompts detected" ],
-      "bug"          => [ "fix-errors",       "Bug-fixing patterns detected" ],
-      "anthropic"    => [ "ai-prompts",       "Anthropic API usage detected" ]
-    }.freeze
+    # Claude Code downloads the skills from claude.ai into this folder and looks after it.
+    # https://code.claude.com/docs/en/skills
+    SYNCED = "synced"
 
-    MCP_SIGNALS = {
-      "github"   => [ "github",       "GitHub work in your history" ],
-      "postgres" => [ "postgres",     "PostgreSQL queries in history" ],
-      "database" => [ "postgres",     "Database work detected" ],
-      "search"   => [ "brave-search", "Web search requests detected" ],
-      "browser"  => [ "puppeteer",    "Browser automation detected" ],
-      "scrape"   => [ "puppeteer",    "Scraping work detected" ],
-      "slack"    => [ "slack",        "Slack references detected" ],
-      "redis"    => [ "redis",        "Redis usage in history" ],
-      "sqlite"   => [ "sqlite",       "SQLite usage detected" ],
-      "file"     => [ "filesystem",   "File system operations detected" ]
-    }.freeze
+    PLUGIN_ID = /\A[\w.-]+@[\w.-]+\z/
+    MCP_NAME  = /\A\w[\w-]*\z/
 
     # GET /api/manager/state
     def state
-      render json: {
-        skills:  read_skills,
-        plugins: read_plugins,
-        mcps:    read_mcps
-      }
-    end
-
-    # GET /api/manager/suggestions
-    def suggestions
-      render json: analyze_history
+      render json: { skills: read_skills, synced_skills: SKILLS_DIR.glob("#{SYNCED}/*/*/SKILL.md").size,
+                     plugins: read_plugins, mcps: read_mcps }
     end
 
     # POST /api/manager/skills/install  { repo: "owner/repo" }
     def skills_install
       repo = params[:repo].to_s.strip
-      return render_error("repo required") if repo.blank?
+      return render_error("Enter a GitHub repository.") if repo.blank?
 
       if repo.start_with?("http")
         url  = repo.end_with?(".git") ? repo : "#{repo}.git"
-        name = url.rstrip.delete_suffix(".git").split("/").last
+        name = url.delete_suffix(".git").split("/").last
       elsif repo.include?("/")
         parts = repo.split("/")
         name  = parts.last
         url   = "https://github.com/#{parts.first(2).join('/')}.git"
       else
-        return render_error("Expected owner/repo or full GitHub URL")
+        return render_error("Enter owner/repo or a full GitHub address.")
       end
 
       dest = SKILLS_DIR / name
-      return render_error("Skill '#{name}' already installed") if dest.exist?
+      return render_error("Claude Code needs the name #{SYNCED} for itself.") if name.casecmp?(SYNCED)
+      return render_error("There is already a skill called #{name}.") if dest.exist?
 
       SKILLS_DIR.mkpath
-      result = system("git clone --depth=1 #{Shellwords.escape(url)} #{Shellwords.escape(dest.to_s)}")
-      if result
-        render json: { ok: true, name: name }
+      # Without the setting git asks for a password on the server's terminal and never returns.
+      if system({ "GIT_TERMINAL_PROMPT" => "0" }, "git", "clone", "--depth=1", "--", url, dest.to_s)
+        render json: { ok: true, message: "Installed #{name}." }
       else
-        render_error("git clone failed — check the repo URL")
+        render_error("Couldn't copy #{url}. Check that the repository exists and is public.")
       end
     end
 
     # POST /api/manager/skills/remove  { name: "skill-name" }
     def skills_remove
       name = params[:name].to_s.strip
-      return render_error("invalid name") if name.blank? || name.include?("/") || name.start_with?(".")
+      return render_error("That isn't a skill name.") if name.blank? || name.include?("/") || name.start_with?(".")
+      return render_error("Turn these skills off on claude.ai.") if name.casecmp?(SYNCED)
 
       dest = SKILLS_DIR / name
-      return render_error("Skill '#{name}' not found") unless dest.exist?
+      return render_error("There is no skill called #{name}.") unless dest.exist?
 
       FileUtils.rm_rf(dest)
-      render json: { ok: true }
+      render json: { ok: true, message: "Deleted #{name}." }
     end
 
     # POST /api/manager/plugins/add  { id: "name@marketplace" }
     def plugins_add
-      id = params[:id].to_s.strip
-      return render_error("id required") if id.blank?
-
-      update_settings { |s| s["enabledPlugins"] ||= {}; s["enabledPlugins"][id] = true }
-      render json: { ok: true }
+      change_plugin("install", "Installed")
     end
 
     # POST /api/manager/plugins/toggle  { id:, enabled: }
     def plugins_toggle
-      id      = params[:id].to_s.strip
-      enabled = ActiveModel::Type::Boolean.new.cast(params[:enabled])
-      update_settings do |s|
-        return render_error("plugin not found") unless s.dig("enabledPlugins", id)
-        s["enabledPlugins"][id] = enabled
-      end
-      render json: { ok: true }
+      on = ActiveModel::Type::Boolean.new.cast(params[:enabled])
+      change_plugin(on ? "enable" : "disable", on ? "Turned on" : "Turned off")
     end
 
     # POST /api/manager/plugins/remove  { id: }
     def plugins_remove
-      id = params[:id].to_s.strip
-      update_settings do |s|
-        return render_error("plugin not found") unless s.dig("enabledPlugins", id)
-        s["enabledPlugins"].delete(id)
-      end
-      render json: { ok: true }
+      change_plugin("uninstall", "Removed")
     end
 
-    # POST /api/manager/mcp/add  { name:, config: {} }
+    # POST /api/manager/mcp/add  { name:, config: { type:, command:, args: [] } or { type:, url: } }
     def mcp_add
-      name   = params[:name].to_s.strip
-      config = params[:config].to_unsafe_h rescue {}
-      return render_error("name required") if name.blank?
+      name = params[:name].to_s.strip
+      return render_error("Use letters, numbers, - and _ for the name.") unless name.match?(MCP_NAME)
 
-      update_settings { |s| s["mcpServers"] ||= {}; s["mcpServers"][name] = config }
-      render json: { ok: true }
+      config = params.fetch(:config, {}).permit(:type, :command, :url, args: []).to_h
+      run_claude("Added #{name}.", "mcp", "add-json", "--scope", "user", name, config.to_json)
     end
 
     # POST /api/manager/mcp/remove  { name: }
     def mcp_remove
       name = params[:name].to_s.strip
-      update_settings do |s|
-        return render_error("MCP server not found") unless s.dig("mcpServers", name)
-        s["mcpServers"].delete(name)
-      end
-      render json: { ok: true }
+      return render_error("That isn't a server name.") unless name.match?(MCP_NAME)
+
+      run_claude("Removed #{name}.", "mcp", "remove", "--scope", "user", name)
     end
 
     private
 
-    def read_settings
-      return {} unless SETTINGS_FILE.exist?
-      JSON.parse(SETTINGS_FILE.read)
-    rescue JSON::ParserError
+    def change_plugin(command, done)
+      id = params[:id].to_s.strip
+      return render_error("Enter the plugin as name@marketplace.") unless id.match?(PLUGIN_ID)
+
+      run_claude("#{done} #{id}.", "plugin", command, "--scope", "user", id)
+    end
+
+    def run_claude(message, *args)
+      output, status = Open3.capture2e(ShellEnvironment.for_programs, "claude", *args, stdin_data: "")
+      return render json: { ok: true, message: message } if status.success?
+
+      render_error(output.gsub(/\e\[[\d;]*m/, "").split("✘").last.squish.presence || "Claude Code couldn't do that.")
+    rescue Errno::ENOENT
+      render_error("There is no claude command in your shell's PATH.")
+    end
+
+    def read_json(file)
+      JSON.parse(file.read)
+    rescue Errno::ENOENT, JSON::ParserError
       {}
-    end
-
-    def write_settings(data)
-      SETTINGS_FILE.write(JSON.pretty_generate(data) + "\n")
-    end
-
-    def update_settings(&block)
-      s = read_settings
-      block.call(s)
-      write_settings(s)
     end
 
     def read_skills
       return [] unless SKILLS_DIR.exist?
-      SKILLS_DIR.children.select(&:directory?).reject { |d| d.basename.to_s.start_with?(".") }.sort.map do |d|
-        desc = ""
-        %w[README.md readme.md DESCRIPTION].each do |fn|
-          f = d / fn
-          next unless f.exist?
-          f.read(encoding: "utf-8", invalid: :replace).lines.each do |line|
-            line = line.strip.sub(/\A#+\s*/, "")
-            next if line.blank?
-            desc = line.truncate(100)
-            break
-          end
-          break unless desc.blank?
-        end
-        { name: d.basename.to_s, description: desc }
+
+      SKILLS_DIR.children.select(&:directory?).sort.filter_map do |dir|
+        name = dir.basename.to_s
+        next if name.start_with?(".") || name.casecmp?(SYNCED)
+
+        { name: name, description: skill_description(dir / "SKILL.md") }
       end
+    end
+
+    # The `description` from the front matter of SKILL.md, or nil without that file:
+    # Claude doesn't load such a folder.
+    def skill_description(file)
+      return unless file.file?
+
+      front  = file.read(encoding: "utf-8").scrub[/\A---\s*\n(.*?)\n---/m, 1].to_s
+      fields = begin
+        YAML.safe_load(front)
+      rescue Psych::Exception
+        nil # often unquoted text with a colon in it, which isn't YAML
+      end
+      text = fields.is_a?(Hash) ? fields["description"] : front[/^description:\s*(.+)$/, 1]
+      text.to_s.squish.truncate(200)
     end
 
     def read_plugins
-      read_settings.fetch("enabledPlugins", {}).map { |id, enabled| { id: id, enabled: enabled } }
+      read_json(SETTINGS_FILE).fetch("enabledPlugins", {}).sort.map { |id, enabled| { id: id, enabled: enabled } }
     end
 
+    # Without env and headers: they hold keys.
     def read_mcps
-      read_settings.fetch("mcpServers", {}).map { |name, config| { name: name, config: config } }
+      read_json(MCP_FILE).fetch("mcpServers", {}).sort.map do |name, config|
+        { name: name, config: config.slice("type", "command", "args", "url") }
+      end
     end
 
-    def analyze_history
-      return empty_suggestions unless HISTORY_FILE.exist?
-
-      entries      = []
-      proj_counts  = Hash.new(0)
-
-      HISTORY_FILE.each_line(encoding: "utf-8", invalid: :replace) do |line|
-        e = JSON.parse(line) rescue next
-        entries << e
-        proj_counts[e["project"]] += 1 if e["project"].present?
-      end
-
-      all_text = entries.filter_map { |e|
-        t = e["display"].to_s
-        t unless t.blank? || t.start_with?("/")
-      }.join(" ").downcase
-
-      installed_skills  = read_skills.map  { |s| s[:name] }.to_set
-      installed_mcps    = read_mcps.map    { |m| m[:name] }.to_set
-
-      skill_suggestions = {}
-      SKILL_SIGNALS.each do |kw, (skill, reason)|
-        next if installed_skills.include?(skill) || skill_suggestions.key?(skill)
-        skill_suggestions[skill] = reason if all_text.include?(kw)
-      end
-
-      mcp_suggestions = {}
-      MCP_SIGNALS.each do |kw, (mcp, reason)|
-        next if installed_mcps.include?(mcp) || mcp_suggestions.key?(mcp)
-        mcp_suggestions[mcp] = reason if all_text.include?(kw)
-      end
-
-      prompt_count = entries.count { |e| e["display"].present? && !e["display"].start_with?("/") }
-      top_projects = proj_counts.sort_by { |_, c| -c }.first(5).map { |p, c| { path: p, count: c } }
-
-      {
-        skill_suggestions: skill_suggestions.first(6).map { |n, r| { name: n, reason: r } },
-        mcp_suggestions:   mcp_suggestions.first(4).map   { |n, r| { name: n, reason: r } },
-        top_projects:      top_projects,
-        prompt_count:      prompt_count
-      }
-    end
-
-    def empty_suggestions
-      { skill_suggestions: [], mcp_suggestions: [], top_projects: [], prompt_count: 0 }
-    end
-
-    def render_error(msg, status = :unprocessable_entity)
-      render json: { ok: false, error: msg }, status: status
+    def render_error(message)
+      render json: { ok: false, error: message }, status: :unprocessable_entity
     end
   end
 end

@@ -13,6 +13,10 @@ class DockerService
   # Compose services kept runnable locally (pyr.sh) but not shown on the dashboard.
   HIDDEN_CLIENTS = %w[partylite].freeze
 
+  # Stopping the dashboard from its own page would kill the server that has to answer,
+  # and a restart would never get to its second half.
+  OWN_SERVER = "This is the dashboard itself. Stop or restart it where you started it.".freeze
+
   # Overall wall-clock budget for one concurrent port-probe sweep. Each probe is
   # a bare TCP connect with a 0.4s timeout, run in its own thread; this caps the
   # total wait so a sweep stays well under the controller's response budget no
@@ -25,11 +29,15 @@ class DockerService
       statuses = container_statuses
       git_info = git_status(defs)
       probes = port_probes(defs, statuses)
+      sessions = PtySessionStore.types_by_client
 
       defs.map do |name, config|
+        own = false
         if config[:type] == "process"
-          state, status = process_status(config[:port])
-          serving = (state == "running")
+          pids = listening_pids(config[:port])
+          serving = pids.any?
+          state, status = serving ? [ "running", "Up (pid #{pids.first})" ] : [ "exited", "Not running" ]
+          own = pids.include?(Process.pid)
         else
           container = statuses[config[:container_name]]
           state  = container&.dig(:state)  || "not_found"
@@ -45,6 +53,10 @@ class DockerService
           group: client_group(config),
           brand: brands[name],
           state: state, status: status, serving: serving,
+          own: own,
+          sessions: sessions.fetch(name, []),
+          # Console, worker and scheduler need one: brand_reel and stl_generator have none here.
+          gemfile: File.exist?(File.join(config[:host_path].to_s, "Gemfile")),
           admin_login: dev_login(name, "admin").present?,
           branch: git_info.dig(name, :branch) || "",
           git_dirty: git_info.dig(name, :dirty) || false,
@@ -80,6 +92,7 @@ class DockerService
     def stop(name)
       config = client_definitions[name]
       return { success: false, output: "Unknown client" } unless config
+      return { success: false, output: OWN_SERVER } if own_server?(config)
 
       case config[:type]
       when "docker_compose"
@@ -103,6 +116,7 @@ class DockerService
     def restart(name)
       config = client_definitions[name]
       return { success: false, output: "Unknown client" } unless config
+      return { success: false, output: OWN_SERVER } if own_server?(config)
 
       case config[:type]
       when "docker_compose"
@@ -146,12 +160,8 @@ class DockerService
         )
         (stdout + stderr).strip
       when "process"
-        log_file = File.expand_path(config[:log_file].presence || "log/development.log", config[:host_path])
-        if File.exist?(log_file)
-          `tail -n #{lines} #{Shellwords.escape(log_file)}`
-        else
-          "No log file found at #{log_file}"
-        end
+        file = log_file(name)
+        File.exist?(file) ? `tail -n #{lines} #{Shellwords.escape(file)}` : "No log file found at #{file}"
       else
         stdout, stderr, _st = Open3.capture3(
           "docker", "compose", "logs", "--tail=#{lines}", "--no-color", name,
@@ -159,6 +169,21 @@ class DockerService
         )
         (stdout + stderr).strip
       end
+    end
+
+    # Log of a `process` app: what its start_cmd writes, or Rails' own log if the app was
+    # never started from here. Docker apps log through `docker compose logs`.
+    def log_file(name)
+      config = client_definitions.fetch(name)
+      files  = [ config[:log_file], "log/development.log" ].compact_blank.map { |file| File.expand_path(file, config[:host_path]) }
+      files.find { |file| File.exist?(file) } || files.first
+    end
+
+    # Status is cached for a few seconds. Call this after a start or stop, so the
+    # next poll shows what changed instead of the old state.
+    def forget_status
+      Rails.cache.delete("dashboard:container_statuses")
+      Rails.cache.delete("dashboard:port_probes")
     end
 
     def valid_client?(name)
@@ -221,13 +246,14 @@ class DockerService
       [ config[:compose_service] ].compact
     end
 
-    def process_status(port)
+    def listening_pids(port)
       out, _st = Open3.capture2("bash", "-c", "lsof -ti tcp:#{port} -sTCP:LISTEN 2>/dev/null")
-      if out.strip.present?
-        [ "running", "Up (pid #{out.strip.split("\n").first})" ]
-      else
-        [ "exited", "Not running" ]
-      end
+      out.split.map(&:to_i)
+    end
+
+    # Is this app the dashboard that is answering right now?
+    def own_server?(config)
+      config[:type] == "process" && listening_pids(config[:port]).include?(Process.pid)
     end
 
     # Is the client actually reachable on the port it serves? For clients with an

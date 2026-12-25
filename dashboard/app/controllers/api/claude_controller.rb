@@ -1,9 +1,13 @@
 module Api
   class ClaudeController < ApplicationController
-    skip_forgery_protection
+    # The page must not show an empty list then, or say that the prompts are deleted.
+    rescue_from Redis::BaseError do |error|
+      Rails.logger.warn("[ClaudePromptHistory] #{error.class}: #{error.message}")
+      render json: { error: "Redis doesn't answer. It stores this list, so start it and try again." }, status: :service_unavailable
+    end
 
     def usage
-      render json: ClaudeUsageService.fetch(force: params[:force] == "1")
+      render json: ClaudeUsageService.fetch
     end
 
     def history_index

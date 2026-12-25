@@ -1,2049 +1,1568 @@
-<header class="header">
-  <div class="header-left">
-    <img src="/logo.svg" alt="PYR Docker" class="header-logo-img">
-    <h1>Dashboard <span>/ Docker Clients</span></h1>
+<%= render "dashboard/icons" %>
+<a class="skip" href="#grid">Skip to the apps</a>
+
+<header class="bar">
+  <h1 class="bar-logo"><img src="/logo.svg" alt="PYR Docker"></h1>
+
+  <div class="group-tabs" id="groupTabs" role="tablist" aria-label="App group">
+    <button type="button" class="group-tab" role="tab" id="tab-icentris" data-group="icentris" aria-controls="grid">iCentris <b></b></button>
+    <button type="button" class="group-tab" role="tab" id="tab-personal" data-group="personal" aria-controls="grid">Personal <b></b></button>
   </div>
-  <div class="claude-usage" id="claudeUsage" title="Click to refresh">
-    <div class="usage-meter" data-bucket="session">
-      <div class="usage-meter-head">
-        <span class="usage-label">Session</span>
-        <span class="usage-reset" data-role="reset">—</span>
-      </div>
-      <div class="usage-bar"><div class="usage-bar-fill" data-role="fill"></div></div>
-      <div class="usage-percent" data-role="percent">—</div>
-    </div>
-    <div class="usage-meter" data-bucket="weekly_all">
-      <div class="usage-meter-head">
-        <span class="usage-label">Weekly · all models</span>
-        <span class="usage-reset" data-role="reset">—</span>
-      </div>
-      <div class="usage-bar"><div class="usage-bar-fill" data-role="fill"></div></div>
-      <div class="usage-percent" data-role="percent">—</div>
-    </div>
-    <div class="usage-meter" data-bucket="weekly_sonnet">
-      <div class="usage-meter-head">
-        <span class="usage-label">Weekly · Sonnet</span>
-        <span class="usage-reset" data-role="reset">—</span>
-      </div>
-      <div class="usage-bar"><div class="usage-bar-fill" data-role="fill"></div></div>
-      <div class="usage-percent" data-role="percent">—</div>
-    </div>
+  <p class="summary" id="summary" role="status">Loading apps</p>
+  <div class="bulk" id="bulk">
+    <button type="button" class="btn btn-quiet" data-bulk="start" title="Start all stopped apps in this group" disabled><%= icon("play") %><span class="label">Start all</span></button>
+    <button type="button" class="btn btn-quiet" data-bulk="restart" title="Restart all running apps in this group" disabled><%= icon("restart") %><span class="label">Restart all</span></button>
+    <button type="button" class="btn btn-quiet" data-bulk="stop" title="Stop all running apps in this group" disabled><%= icon("stop") %><span class="label">Stop all</span></button>
   </div>
-  <div class="header-actions">
-    <div class="status-summary" id="statusSummary"></div>
-    <div class="mgr-badges" id="mgrBadges">
-      <div class="mgr-badge" onclick="openMgr('skills')" title="Skills">
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-        <b id="mgrSkillCount">—</b> skills
-      </div>
-      <div class="mgr-badge" onclick="openMgr('plugins')" title="Plugins &amp; Agents">
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-        <b id="mgrPluginCount">—</b> plugins
-      </div>
-      <div class="mgr-badge" onclick="openMgr('mcp')" title="MCP Servers">
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
-        <b id="mgrMcpCount">—</b> mcp
-      </div>
-    </div>
-    <div class="bulk-actions" id="bulkActions">
-      <button class="btn btn-sm btn-green" id="bulkStartBtn" onclick="bulkAction('start')" title="Start all stopped clients">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="6 4 20 12 6 20 6 4"></polygon>
-        </svg>
-        <span class="bulk-label">Start all</span>
-      </button>
-      <button class="btn btn-sm btn-yellow" id="bulkRestartBtn" onclick="bulkAction('restart')" title="Restart all running clients">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="23 4 23 10 17 10"></polyline>
-          <polyline points="1 20 1 14 7 14"></polyline>
-          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-        </svg>
-        <span class="bulk-label">Restart all</span>
-      </button>
-      <button class="btn btn-sm btn-red" id="bulkStopBtn" onclick="bulkAction('stop')" title="Stop all running clients">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="6" y="6" width="12" height="12" rx="1"></rect>
-        </svg>
-        <span class="bulk-label">Stop all</span>
-      </button>
-    </div>
-    <button class="btn btn-sm" onclick="refreshClients()" id="refreshBtn">
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="23 4 23 10 17 10"></polyline>
-        <polyline points="1 20 1 14 7 14"></polyline>
-        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-      </svg>
-      Refresh
-    </button>
+
+  <div class="bar-end">
+    <button type="button" class="usage" id="usage" popovertarget="usagePanel" aria-expanded="false" title="Claude usage" hidden></button>
+    <button type="button" class="btn" id="setupButton"><%= icon("claude") %>Claude setup</button>
+    <button type="button" class="btn btn-icon" id="refresh" aria-label="Refresh" title="Refresh"><%= icon("restart") %></button>
   </div>
 </header>
 
-<!-- ================================================================
-     Claude Code Manager Modal
-     ================================================================ -->
-<div class="mgr-overlay hidden" id="mgrOverlay" onclick="if(event.target===this)closeMgr()">
-  <div class="mgr-modal">
-    <div class="mgr-hdr">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2">
-        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-      </svg>
-      <span class="mgr-hdr-title">Claude Code Manager</span>
-      <button class="btn btn-sm btn-accent" onclick="openMgrTrending()" style="margin-right:6px">
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>
-        </svg>
-        Trending
-      </button>
-      <button class="btn btn-sm" onclick="openMgrSuggest()" style="margin-right:6px">
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>
-        </svg>
-        AI Suggestions
-      </button>
-      <button class="mgr-hdr-close" onclick="closeMgr()">&times;</button>
-    </div>
-    <div class="mgr-tabs" id="mgrTabs">
-      <div class="mgr-tab active" data-tab="skills"   onclick="switchMgrTab('skills',this)">
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:4px"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-        Skills
-      </div>
-      <div class="mgr-tab" data-tab="plugins" onclick="switchMgrTab('plugins',this)">
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:4px"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-        Plugins &amp; Agents
-      </div>
-      <div class="mgr-tab" data-tab="mcp" onclick="switchMgrTab('mcp',this)">
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:4px"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg>
-        MCP Servers
-      </div>
-    </div>
-
-    <!-- Skills panel -->
-    <div class="mgr-body" id="mgrPanelSkills">
-      <div class="mgr-section" id="mgrSkillsList"></div>
-      <div class="mgr-form">
-        <div class="mgr-form-label">Install skill from GitHub</div>
-        <div class="mgr-row">
-          <input class="mgr-inp" id="mgrSkillRepo" placeholder="owner/repo or full GitHub URL"
-            onkeydown="if(event.key==='Enter')mgrInstallSkill()"/>
-          <button class="mgr-add" onclick="mgrInstallSkill()">Install</button>
-        </div>
-        <div class="mgr-hint">Clones into ~/.claude/skills/</div>
-      </div>
-    </div>
-
-    <!-- Plugins panel -->
-    <div class="mgr-body hidden" id="mgrPanelPlugins">
-      <div class="mgr-section" id="mgrPluginsList"></div>
-      <div class="mgr-form">
-        <div class="mgr-form-label">Add plugin</div>
-        <div class="mgr-row">
-          <input class="mgr-inp" id="mgrPluginId" placeholder="name@marketplace  e.g. claude-mem@thedotmack"
-            onkeydown="if(event.key==='Enter')mgrAddPlugin()"/>
-          <button class="mgr-add" onclick="mgrAddPlugin()">Enable</button>
-        </div>
-        <div class="mgr-hint">Added to enabledPlugins in ~/.claude/settings.json</div>
-      </div>
-    </div>
-
-    <!-- MCP panel -->
-    <div class="mgr-body hidden" id="mgrPanelMcp">
-      <div class="mgr-section" id="mgrMcpList"></div>
-      <div class="mgr-form">
-        <div class="mgr-form-label">Add MCP server</div>
-        <div class="mgr-row">
-          <input class="mgr-inp" id="mgrMcpName" placeholder="name" style="max-width:90px"/>
-          <select class="mgr-sel" id="mgrMcpType" onchange="mgrToggleMcpType()">
-            <option value="stdio">stdio</option>
-            <option value="sse">sse</option>
-            <option value="http">http</option>
-          </select>
-        </div>
-        <div id="mgrMcpStdio">
-          <div class="mgr-row">
-            <input class="mgr-inp" id="mgrMcpCmd" placeholder="command  e.g. npx, python3"/>
-          </div>
-          <div class="mgr-row">
-            <input class="mgr-inp" id="mgrMcpArgs" placeholder="args, comma-separated"
-              onkeydown="if(event.key==='Enter')mgrAddMcp()"/>
-            <button class="mgr-add" onclick="mgrAddMcp()">Add</button>
-          </div>
-        </div>
-        <div id="mgrMcpUrlWrap" style="display:none">
-          <div class="mgr-row">
-            <input class="mgr-inp" id="mgrMcpUrl" placeholder="http://localhost:PORT/sse"
-              onkeydown="if(event.key==='Enter')mgrAddMcp()"/>
-            <button class="mgr-add" onclick="mgrAddMcp()">Add</button>
-          </div>
-        </div>
-        <div class="mgr-hint">Saved to mcpServers in ~/.claude/settings.json</div>
-      </div>
-    </div>
-
-    <!-- Trending panel (shown instead of tabs) -->
-    <div class="mgr-body hidden" id="mgrPanelTrending">
-      <div class="mgr-tabs" style="border-top:0">
-        <div class="mgr-tab active" onclick="switchTrendingTab('skills',this)">Skills</div>
-        <div class="mgr-tab" onclick="switchTrendingTab('plugins',this)">Plugins</div>
-        <div class="mgr-tab" onclick="switchTrendingTab('mcp',this)">MCP Servers</div>
-      </div>
-      <div class="mgr-section" id="mgrTrendingList"></div>
-    </div>
-
-    <!-- Suggestions panel -->
-    <div class="mgr-body hidden" id="mgrPanelSuggest">
-      <div class="mgr-section" id="mgrSuggestList">
-        <div class="mgr-empty">Analyzing your prompt history…</div>
-      </div>
-    </div>
-  </div>
-</div>
-
 <main class="main" id="main">
-  <div class="loading" id="loading">
-    <div class="spinner" style="width:20px;height:20px;border:2px solid transparent;border-top-color:var(--accent);border-radius:50%;animation:spin 0.6s linear infinite;"></div>
-    Loading clients...
-  </div>
-  <div class="group-tabs" id="groupTabs" role="tablist" aria-label="App group">
-    <button class="group-tab" role="tab" data-group="icentris" onclick="setGroup('icentris')">iCentris <span class="group-count" data-count="icentris"></span></button>
-    <button class="group-tab" role="tab" data-group="personal" onclick="setGroup('personal')">Personal <span class="group-count" data-count="personal"></span></button>
-  </div>
-  <div class="grid" id="grid" style="display:none;"></div>
-  <div class="terminal-panel" id="terminalPanel">
-    <div class="terminal-tab-bar">
-      <div class="terminal-client-tabs" id="clientTabs"></div>
-      <button class="close-btn" onclick="closeAllTerminals()" title="Close all (Esc)">&times;</button>
+  <section class="apps" id="apps" aria-label="Apps">
+    <div class="grid" id="grid" role="tabpanel" tabindex="-1">
+      <% 6.times do %><div class="card is-loading" aria-hidden="true"><span></span><span></span><span></span><span></span></div><% end %>
     </div>
-    <div class="terminal-type-bar" id="typeTabBar"></div>
-    <div class="terminal-panes" id="terminalPanes"></div>
-  </div>
+  </section>
+
+  <section class="terminals" id="terminals" aria-label="Terminals" hidden>
+    <p class="sr-only">In a terminal, Ctrl+Shift+Left and Right switch to another one. Ctrl+Shift+Up leaves it.</p>
+    <div class="term-bar">
+      <div class="term-tabs" id="termTabs" role="group" aria-label="Open terminals"></div>
+      <div class="term-tools" id="termTools">
+        <button type="button" class="btn btn-quiet" data-tool="queue" title="Send several commands one after the other"><%= icon("queue") %><span class="label">Queue</span></button>
+        <button type="button" class="btn btn-quiet" data-tool="interrupt" title="Send Ctrl+C"><%= icon("interrupt") %><span class="label">Interrupt</span></button>
+        <button type="button" class="btn btn-quiet" data-tool="end" title="Stop the program in this terminal"><%= icon("power") %><span class="label">End session</span></button>
+      </div>
+      <div class="term-view">
+        <button type="button" class="btn btn-quiet btn-icon" data-tool="expand"></button>
+        <button type="button" class="btn btn-quiet btn-icon" data-tool="close-all" aria-label="Close all terminals" title="Close all terminals"><%= icon("close") %></button>
+      </div>
+    </div>
+    <div class="terminal-panes" id="panes"></div>
+  </section>
 </main>
 
-<div class="toast-container" id="toastContainer"></div>
+<div class="toasts" id="toasts" role="status"></div>
+
+<%# Filled in and placed next to the button that opens it %>
+<div class="panel" id="cardMenu" role="dialog" aria-labelledby="cardMenuTitle" popover></div>
+<div class="panel" id="usagePanel" role="dialog" aria-labelledby="usageTitle" popover></div>
+
+<dialog id="ask" closedby="any" aria-labelledby="askTitle">
+  <form method="dialog">
+    <div class="dialog-head"><h2 id="askTitle"></h2></div>
+    <div class="dialog-body"><p id="askText"></p></div>
+    <div class="dialog-foot">
+      <button class="btn" value="">Cancel</button>
+      <button class="btn" value="yes" id="askYes"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="is-wide" id="output" closedby="any" aria-labelledby="outputTitle">
+  <div class="dialog-head"><h2 id="outputTitle"></h2></div>
+  <div class="dialog-body"><pre id="outputText" tabindex="0"></pre></div>
+  <form class="dialog-foot" method="dialog">
+    <button type="button" class="btn" id="outputCopy"><%= icon("copy") %>Copy</button>
+    <button class="btn btn-solid">Close</button>
+  </form>
+</dialog>
+
+<dialog class="is-wide setup" id="setup" closedby="any" aria-labelledby="setupTitle">
+  <div class="dialog-head">
+    <h2 id="setupTitle">Claude setup</h2>
+    <form method="dialog"><button class="btn btn-quiet btn-icon" aria-label="Close" title="Close"><%= icon("close") %></button></form>
+  </div>
+  <div class="line-tabs" id="setupTabs" role="tablist" aria-label="Claude setup">
+    <button type="button" role="tab" id="setup-skills" data-tab="skills" aria-controls="setupList">Skills</button>
+    <button type="button" role="tab" id="setup-plugins" data-tab="plugins" aria-controls="setupList">Plugins</button>
+    <button type="button" role="tab" id="setup-mcps" data-tab="mcps" aria-controls="setupList">MCP servers</button>
+  </div>
+  <div class="dialog-body" id="setupList" role="tabpanel" tabindex="0"></div>
+  <div class="setup-foot">
+    <form data-tab="skills" data-path="skills/install">
+      <div class="form-line">
+        <label class="field"><span>Install a skill from GitHub</span><input type="text" name="repo" placeholder="owner/repository" autocomplete="off" spellcheck="false" required></label>
+        <button class="btn btn-solid">Install</button>
+      </div>
+      <p class="field"><small>Claude follows what a skill says, so install only ones you trust.</small></p>
+    </form>
+    <form data-tab="plugins" data-path="plugins/add">
+      <div class="form-line">
+        <label class="field"><span>Install a plugin</span><input type="text" name="id" placeholder="name@marketplace" autocomplete="off" spellcheck="false" required></label>
+        <button class="btn btn-solid">Install</button>
+      </div>
+    </form>
+    <form data-tab="mcps" data-path="mcp/add">
+      <div class="form-line two">
+        <label class="field"><span>Name of the MCP server</span><input type="text" name="name" autocomplete="off" spellcheck="false" required></label>
+        <label class="field"><span>Type</span>
+          <select name="type"><option value="stdio">Local command</option><option value="http">HTTP</option><option value="sse">SSE</option></select>
+        </label>
+      </div>
+      <div class="form-line">
+        <label class="field"><span data-role="where">Command</span><input type="text" name="where" autocomplete="off" spellcheck="false" required></label>
+        <button class="btn btn-solid">Add</button>
+      </div>
+    </form>
+    <p class="setup-note" id="setupNote" role="status"></p>
+  </div>
+</dialog>
+
+<template id="paneTemplate">
+  <div class="terminal-pane">
+    <div class="terminal-pane-main">
+      <div class="claude-bar" data-claude>
+        <label>Model
+          <select data-role="model">
+            <% { "default" => "Default", "fable" => "Fable", "opus" => "Opus", "sonnet" => "Sonnet", "haiku" => "Haiku" }.each do |value, label| %><option value="<%= value %>"><%= label %></option><% end %>
+          </select>
+        </label>
+        <label>Effort
+          <select data-role="effort">
+            <% { "default" => "Default", "low" => "Low", "medium" => "Medium", "high" => "High", "xhigh" => "Extra high", "max" => "Max" }.each do |value, label| %><option value="<%= value %>"><%= label %></option><% end %>
+          </select>
+        </label>
+        <button type="button" class="btn" data-role="mic"><%= icon("mic") %>Voice</button>
+        <button type="button" class="btn" data-role="history" aria-expanded="false"><%= icon("history") %>History</button>
+      </div>
+      <div class="voice-bar" data-claude data-role="voice">
+        <span data-role="voice-state"></span>
+        <textarea data-role="voice-text" aria-label="What you said" placeholder="Speak or type. Enter sends, Esc cancels."></textarea>
+        <button type="button" class="btn btn-solid" data-role="voice-send">Send</button>
+        <button type="button" class="btn" data-role="voice-cancel">Cancel</button>
+      </div>
+      <section class="history" data-claude data-role="history-panel" aria-label="Earlier prompts">
+        <header>
+          <h2>Earlier prompts</h2>
+          <button type="button" class="btn btn-quiet" data-role="history-clear">Delete all</button>
+          <button type="button" class="btn btn-quiet btn-icon" data-role="history-close" aria-label="Close" title="Close"><%= icon("close") %></button>
+        </header>
+        <ul data-role="history-list"></ul>
+      </section>
+      <div class="terminal-body" data-role="body">
+        <button type="button" class="mic-fab" data-claude data-role="mic-fab" aria-label="Voice input" title="Speak instead of typing"><%= icon("mic") %></button>
+      </div>
+      <div class="term-note" data-role="note" role="status" hidden>
+        <span data-role="note-text"></span>
+        <button type="button" class="btn btn-solid" data-role="note-retry"></button>
+        <button type="button" class="btn" data-role="note-close">Close</button>
+      </div>
+    </div>
+    <aside class="queue" aria-label="Command queue">
+      <header>
+        <h2>Queue</h2>
+        <button type="button" class="btn btn-quiet btn-icon" data-role="queue-close" aria-label="Close the queue" title="Close"><%= icon("close") %></button>
+      </header>
+      <p>One command per line. The next one goes out when the terminal has been quiet for 2 seconds.</p>
+      <textarea data-role="queue-text" aria-label="Commands, one per line" spellcheck="false"></textarea>
+      <p class="queue-status" data-role="queue-status"></p>
+      <footer>
+        <button type="button" class="btn btn-solid" data-role="queue-run"></button>
+        <button type="button" class="btn" data-role="queue-next">Send next</button>
+        <button type="button" class="btn" data-role="queue-reset">Start over</button>
+      </footer>
+    </aside>
+  </div>
+</template>
 
 <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-web-links@0.11.0/lib/addon-web-links.min.js"></script>
 
 <script>
-  const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content;
-  let clients = [];
-  let terminals = {};
-  let refreshTimer = null;
-  const SESSION_KEY = 'pyr_open_terminals'; // localStorage key
-  const FREQ_KEY    = 'pyr_action_freq';    // {client: {action: count}}
-  const ORDER_KEY   = 'pyr_card_order_v2';  // [clientName, ...] manual drag order
-  const LEGACY_ORDER_KEY = 'pyr_card_order';
-  // Order used until cards are dragged. Personal follows the order asked for;
-  // iCentris keeps any order dragged before v2 (see getCardOrder).
-  const PERSONAL_ORDER = ['ownsites', 'profvault', 'wanderply', 'brand_reel', 'homeroom', 'myjira', 'stl_generator', 'dashboard'];
-  const DEFAULT_ORDER  = ['stampinup', 'avon', 'naturessunshine', 'monat', 'zevents', 'ai_service'].concat(PERSONAL_ORDER);
-  const BUTTONS_KEY = 'pyr_card_buttons';   // {client: {action: false}} hidden buttons
-  const QUEUE_KEY   = 'pyr_input_queues';   // {client: {type: textareaContent}}
-  const CLAUDE_SETTINGS_KEY = 'pyr_claude_settings'; // {client: {model, effort}}
-  const openSettings = new Set();           // client names whose settings panel is open
+// ---------------------------------------------------------------- Helpers
 
-  // ---- Per-Claude-session model/effort preference ----
-  // Each client's Claude tab has its own {model, effort}. "default" means
-  // "don't pass the flag" / "don't touch what's already set" when pushing
-  // slash commands to an already-running session.
-  function getClaudeSettings(client) {
-    try {
-      const all = JSON.parse(localStorage.getItem(CLAUDE_SETTINGS_KEY) || '{}');
-      const s = all[client] || {};
-      return { model: s.model || 'default', effort: s.effort || 'default' };
-    } catch(e) { return { model: 'default', effort: 'default' }; }
-  }
-  function setClaudeSetting(client, flag, value) {
-    let all = {};
-    try { all = JSON.parse(localStorage.getItem(CLAUDE_SETTINGS_KEY) || '{}'); } catch(e) {}
-    if (!all[client]) all[client] = {};
-    all[client][flag] = value;
-    try { localStorage.setItem(CLAUDE_SETTINGS_KEY, JSON.stringify(all)); } catch(e) {}
-  }
+const $ = (selector, root = document) => root.querySelector(selector);
+const CSRF_TOKEN = $('meta[name="csrf-token"]')?.content;
 
-  // ---- Prompt history (Redis-backed) ----
-  function savePromptHistory(client, text, source) {
-    if (!text || !text.trim()) return;
-    const fd = new FormData();
-    fd.append('client', client);
-    fd.append('text', text);
-    fd.append('source', source || 'keyboard');
-    fetch('/api/claude/history', { method: 'POST', headers: { 'X-CSRF-Token': CSRF_TOKEN }, body: fd }).catch(function() {});
-  }
-  function formatHistoryWhen(ts) {
-    if (!ts) return '';
-    const diff = Math.floor(Date.now() / 1000) - Number(ts);
-    if (diff < 60)     return diff + 's ago';
-    if (diff < 3600)   return Math.floor(diff / 60) + 'm ago';
-    if (diff < 86400)  return Math.floor(diff / 3600) + 'h ago';
-    return new Date(Number(ts) * 1000).toLocaleString();
-  }
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, function(c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
+// html`<b>${name}</b>` escapes every value. Only other html`` pieces go in as they are;
+// false, null and undefined disappear.
+class Markup {
+  constructor(text) { this.text = text; }
+  toString() { return this.text; }
+}
+const escapeHtml = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const toMarkup = value => {
+  if (Array.isArray(value)) return value.map(toMarkup).join('');
+  if (value instanceof Markup) return value.text;
+  return value === false || value == null ? '' : escapeHtml(value);
+};
+const html = (parts, ...values) => new Markup(parts.map((part, i) => i ? toMarkup(values[i - 1]) + part : part).join(''));
+const icon = name => new Markup(`<svg class="icon" aria-hidden="true"><use href="#i-${name}"></use></svg>`);
 
-  // ---- Per-terminal input queue persistence ----
-  function loadQueueContents(clientName, type) {
-    try {
-      const all = JSON.parse(localStorage.getItem(QUEUE_KEY) || '{}');
-      return (all[clientName] && all[clientName][type]) || '';
-    } catch(e) { return ''; }
-  }
-  function saveQueueContents(clientName, type, text) {
-    let all = {};
-    try { all = JSON.parse(localStorage.getItem(QUEUE_KEY) || '{}'); } catch(e) {}
-    if (!all[clientName]) all[clientName] = {};
-    all[clientName][type] = text;
-    try { localStorage.setItem(QUEUE_KEY, JSON.stringify(all)); } catch(e) {}
-  }
+// Replaces the content only when it differs, and keeps the focus on the same button.
+const shownHtml = new WeakMap();
+function setHtml(el, markup) {
+  const text = String(markup);
+  if (shownHtml.get(el) === text) return;
+  const focused = el.contains(document.activeElement) && document.activeElement !== el && document.activeElement;
+  el.innerHTML = text;
+  shownHtml.set(el, text);
+  if (focused) (focused.dataset.key && $(`[data-key="${focused.dataset.key}"]:not(:disabled)`, el) || $('button:not(:disabled), a', el))?.focus();
+}
 
-  function getCardOrder() {
-    try {
-      const saved = localStorage.getItem(ORDER_KEY);
-      if (saved) return JSON.parse(saved);
-      // First load on v2: carry over the old dragged iCentris order, then defaults.
-      const legacy = JSON.parse(localStorage.getItem(LEGACY_ORDER_KEY) || '[]')
-        .filter(function(n) { return PERSONAL_ORDER.indexOf(n) < 0; });
-      const merged = legacy.concat(DEFAULT_ORDER.filter(function(n) { return legacy.indexOf(n) < 0; }));
-      localStorage.setItem(ORDER_KEY, JSON.stringify(merged));
-      return merged;
-    } catch(e) { return DEFAULT_ORDER.slice(); }
-  }
-  function saveCardOrder(arr) {
-    try { localStorage.setItem(ORDER_KEY, JSON.stringify(arr)); } catch(e) {}
-  }
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+const listOf = names => new Intl.ListFormat('en').format(names);
+const lastLine = text => String(text || '').replace(/\x1b\[[\d;]*m/g, '').trim().split('\n').pop().trim();
 
-  function getActionFreq() {
-    try { return JSON.parse(localStorage.getItem(FREQ_KEY) || '{}'); }
-    catch(e) { return {}; }
+// localStorage may be full or blocked. The page works without it.
+const store = {
+  get(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+  },
+  set(key, value) {
+    try { localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value)); } catch { /* see above */ }
   }
-  function bumpAction(client, key) {
-    const freq = getActionFreq();
-    if (!freq[client]) freq[client] = {};
-    freq[client][key] = (freq[client][key] || 0) + 1;
-    try { localStorage.setItem(FREQ_KEY, JSON.stringify(freq)); } catch(e) {}
-    if (clients.length) renderClients(clients);
+};
+
+async function api(path, { method = 'GET', body } = {}) {
+  const headers = { 'X-CSRF-Token': CSRF_TOKEN, Accept: 'application/json' };
+  if (body && !(body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(body);
   }
-
-  // ---- Per-card visible-button settings ----
-  function getCardButtons(name) {
-    try {
-      const all = JSON.parse(localStorage.getItem(BUTTONS_KEY) || '{}');
-      return all[name] || {};
-    } catch(e) { return {}; }
+  let response;
+  try {
+    response = await fetch(path, { method, headers, body });
+  } catch {
+    throw new Error("The dashboard server didn't answer.");
   }
-
-  // Hidden unless the user explicitly enables them per-card via the gear menu.
-  const HIDDEN_BY_DEFAULT = { terminal: true, worker: true, scheduler: true };
-
-  function isButtonEnabled(name, key) {
-    const settings = getCardButtons(name);
-    if (key in settings) return settings[key] !== false;
-    return !HIDDEN_BY_DEFAULT[key];
+  try {
+    return await response.json();
+  } catch {
+    // 422 without JSON: the server doesn't accept this page's token any more
+    throw new Error(response.status === 422 ? 'This page is out of date. Reload it.' : `The dashboard server had an error (${response.status}). Its log has the details.`);
   }
+}
 
-  function toggleCardButton(name, key) {
-    let all = {};
-    try { all = JSON.parse(localStorage.getItem(BUTTONS_KEY) || '{}'); } catch(e) {}
-    if (!all[name]) all[name] = {};
-    all[name][key] = all[name][key] === false ? true : false;
-    try { localStorage.setItem(BUTTONS_KEY, JSON.stringify(all)); } catch(e) {}
-    renderClients(clients);
+// ---------------------------------------------------------------- Messages and dialogs
+
+function toast(message, { type = 'info', action, onAction } = {}) {
+  const box = $('#toasts');
+  [...box.children].filter((el, i, all) => el.dataset.message === message || i <= all.length - 4).forEach(el => el.remove());
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.dataset.type = type;
+  el.dataset.message = message;
+  el.innerHTML = html`${type !== 'info' && icon(type === 'error' ? 'alert' : 'ok')}<p>${message}</p>
+    ${action && html`<button type="button" class="btn" data-act>${action}</button>`}
+    <button type="button" class="btn btn-quiet btn-icon" aria-label="Dismiss" title="Dismiss">${icon('close')}</button>`;
+  el.addEventListener('click', e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    el.remove();
+    if ('act' in button.dataset) onAction();
+  });
+  box.append(el);
+  // Stays as long as the pointer or the focus is on it.
+  const time = type === 'error' || action ? 12000 : 5000;
+  const expire = () => el.matches(':hover, :focus-within') ? setTimeout(expire, 2000) : el.remove();
+  setTimeout(expire, time);
+}
+
+function ask({ title, text, yes, danger = true }) {
+  const dialog = $('#ask');
+  $('#askTitle').textContent = title;
+  $('#askText').textContent = text;
+  $('#askYes').textContent = yes;
+  $('#askYes').className = `btn ${danger ? 'btn-danger' : 'btn-solid'}`;
+  dialog.returnValue = '';
+  dialog.showModal();
+  return new Promise(resolve => dialog.addEventListener('close', () => resolve(dialog.returnValue === 'yes'), { once: true }));
+}
+
+function showOutput(title, text) {
+  $('#outputTitle').textContent = title;
+  $('#outputText').textContent = text;
+  $('#output').showModal();
+}
+
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
   }
+}
+$('#outputCopy').addEventListener('click', async e => {
+  const button = e.currentTarget;
+  button.lastChild.textContent = await copy($('#outputText').textContent) ? 'Copied' : "Couldn't copy";
+  setTimeout(() => { button.lastChild.textContent = 'Copy'; }, 2000);
+});
 
-  function toggleCardSettings(name) {
-    if (openSettings.has(name)) openSettings.delete(name);
-    else openSettings.add(name);
-    renderClients(clients);
+// Opens a panel next to its button. A second click on the button closes it.
+function togglePanel(panel, button, content) {
+  const wasOpenHere = panel.matches(':popover-open') && panel.opener === button;
+  panel.hidePopover();
+  if (wasOpenHere) return;
+  setHtml(panel, content);
+  panel.opener = button;
+  panel.showPopover({ source: button });
+  placePanel(panel);
+}
+function placePanel(panel) {
+  const at = panel.opener.getBoundingClientRect(), size = panel.getBoundingClientRect();
+  const below = at.bottom + 6;
+  panel.style.left = `${Math.max(8, Math.min(at.right - size.width, innerWidth - size.width - 8))}px`;
+  panel.style.top = `${below + size.height > innerHeight - 8 ? Math.max(8, at.top - size.height - 6) : below}px`;
+}
+for (const panel of document.querySelectorAll('[popover]')) {
+  panel.addEventListener('beforetoggle', e => panel.opener?.setAttribute('aria-expanded', e.newState === 'open'));
+}
+window.addEventListener('resize', () => document.querySelectorAll('[popover]:popover-open').forEach(panel => panel.hidePopover()));
+
+// Arrow keys move between the tabs of a tab list, as screen readers announce it.
+function setupTabs(list, choose) {
+  list.addEventListener('click', e => {
+    const tab = e.target.closest('[role="tab"]');
+    if (tab) choose(tab);
+  });
+  list.addEventListener('keydown', e => {
+    const tabs = [...list.children], at = tabs.indexOf(document.activeElement);
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const tab = tabs.at(to % tabs.length);
+    tab.focus();
+    choose(tab);
+  });
+}
+function selectTab(list, selected) {
+  for (const tab of list.children) {
+    tab.setAttribute('aria-selected', tab === selected);
+    tab.tabIndex = tab === selected ? 0 : -1;
   }
+}
 
-  // ---- Minimal ActionCable client ----
-  class CableSubscription {
-    constructor(channelParams, callbacks) {
-      this.identifier = JSON.stringify(channelParams);
-      this.callbacks = callbacks;
-      this.ws = null;
-      this._connect();
+// ---------------------------------------------------------------- Apps
+
+const GROUP_KEY = 'pyr_dashboard_group';
+const ORDER_KEY = 'pyr_card_order_v2';
+const BUTTONS_KEY = 'pyr_card_buttons'; // {app: {button: true|false}}
+
+// The order until cards are moved. Personal follows the order asked for.
+const PERSONAL_ORDER = ['ownsites', 'profvault', 'wanderply', 'brand_reel', 'homeroom', 'myjira', 'stl_generator', 'dashboard', 'dashboard_app'];
+const DEFAULT_ORDER = ['stampinup', 'avon', 'naturessunshine', 'monat', 'zevents', 'ai_service', ...PERSONAL_ORDER];
+
+const RUNS = {
+  start: { label: 'Start', icon: 'play', doing: 'Starting', done: 'Started' },
+  stop: { label: 'Stop', icon: 'stop', doing: 'Stopping', done: 'Stopped' },
+  restart: { label: 'Restart', icon: 'restart', doing: 'Restarting', done: 'Restarted' },
+  restart_vite: { label: 'Restart Vite', icon: 'restart', doing: 'Restarting Vite', done: 'Restarted Vite for' }
+};
+
+// `ruby` needs a Gemfile. `inside` runs in the app's container, so that has to be up.
+const TOOLS = [
+  { key: 'console', label: 'Console', ruby: true, inside: true },
+  { key: 'logs', label: 'Logs' },
+  { key: 'claude', label: 'Claude' },
+  { key: 'tests', label: 'Tests' },
+  { key: 'terminal', label: 'Terminal' },
+  { key: 'worker', label: 'Worker', ruby: true, inside: true },
+  { key: 'scheduler', label: 'Scheduler', ruby: true, inside: true }
+];
+const HIDDEN_BY_DEFAULT = ['terminal', 'worker', 'scheduler'];
+
+let apps = [];
+let group = null;
+try { group = localStorage.getItem(GROUP_KEY); } catch { /* blocked */ }
+if (group !== 'personal') group = 'icentris';
+
+const jobs = new Map();    // app name -> {action, finished}: started, stopped or restarted right now
+const booting = new Map(); // app name -> {since, quiet}: started, but not answering yet
+let bulk = null;           // {action, done, total}
+let offline = false;
+
+const appNamed = name => apps.find(app => app.name === name);
+const labelOf = app => app.brand?.name || app.name.replace(/_/g, ' ');
+const isUp = app => app.state === 'running';
+
+function cardOrder() {
+  const saved = store.get(ORDER_KEY, null);
+  if (saved) return saved;
+  // First visit since the groups exist: keep the order cards were dragged into before that.
+  const before = store.get('pyr_card_order', []).filter(name => !PERSONAL_ORDER.includes(name));
+  const order = [...new Set([...before, ...DEFAULT_ORDER])];
+  store.set(ORDER_KEY, order);
+  return order;
+}
+
+function shownApps() {
+  const order = [...new Set([...cardOrder(), ...DEFAULT_ORDER])];
+  const place = app => order.includes(app.name) ? order.indexOf(app.name) : order.length;
+  return apps.filter(app => app.group === group).sort((a, b) => place(a) - place(b));
+}
+
+function moveCard(name, target, before) {
+  const order = shownApps().map(app => app.name).filter(other => other !== name);
+  order.splice(order.indexOf(target) + (before ? 0 : 1), 0, name);
+  // The other group's cards aren't on the page, so add their part of the order again.
+  store.set(ORDER_KEY, [...order, ...cardOrder().filter(other => !order.includes(other))]);
+  renderCards();
+}
+
+// Docker says "Up 4 days (healthy)" or "Exited (137) 4 weeks ago". 137 and 143 mean it was
+// stopped from outside, so only other codes are worth showing.
+function stateOf(app) {
+  const job = jobs.get(app.name);
+  if (job) return { tone: 'warn', word: RUNS[job.action].doing };
+  const code = /\((\d+)\)/.exec(app.status)?.[1];
+  const exit = ['0', '137', '143'].includes(code) ? null : code;
+  const time = app.status.replace(/^(Up|Exited|Restarting)\s*/, '').replace(/\([^)]*\)/g, '').trim();
+  const since = time.charAt(0).toLowerCase() + time.slice(1);
+  switch (app.state) {
+    case 'running':
+      if (app.serving) return { tone: 'ok', word: 'Running', since: since && `for ${since}` };
+      return { tone: 'warn', word: isYoung(since) ? 'Starting' : 'Not answering', since: since && `up ${since}`, starting: isYoung(since) };
+    case 'restarting': return { tone: 'bad', word: 'Keeps restarting', exit: code };
+    case 'paused': return { tone: 'warn', word: 'Paused' };
+    case 'created': return { word: 'Created', since: 'but not started' };
+    case 'not_found': return { word: 'Not created yet' };
+    default:
+      if (booting.has(app.name)) return { tone: 'warn', word: 'Starting', starting: true };
+      return { word: 'Stopped', since: app.type === 'process' ? '' : since, exit };
+  }
+}
+const isYoung = since => /second|^about a minute|^[12] minute/.test(since);
+
+// Buttons this app can have, in a fixed order. {key: label}
+function buttonsOf(app) {
+  const buttons = {};
+  if (!app.own) buttons.access = app.admin_login ? 'User' : 'Open';
+  if (app.admin_login && !app.access_url) buttons.admin = 'Admin';
+  TOOLS.filter(tool => app.gemfile || !tool.ruby).forEach(tool => { buttons[tool.key] = tool.label; });
+  if (app.vite_service) buttons.vite = RUNS.restart_vite.label;
+  return buttons;
+}
+function isShown(app, key) {
+  return key in buttonsOf(app) && (store.get(BUTTONS_KEY, {})[app.name]?.[key] ?? !HIDDEN_BY_DEFAULT.includes(key));
+}
+
+// Signs in on the way. The user gets localhost and the admin 127.0.0.1: two cookie jars,
+// so both can be signed in at the same time.
+function signInUrl(app, role) {
+  const port = location.port && `:${location.port}`;
+  return `${location.protocol}//${role === 'admin' ? '127.0.0.1' : 'localhost'}${port}/api/clients/${app.name}/dev_login?role=${role}`;
+}
+const testsUrl = app => `http://localhost:1200/projects/${
+  ['avon', 'naturessunshine', 'stampinup', 'monat', 'partylite'].includes(app.name) ? 'pyr-' : ''}${app.name}/test_plans`;
+
+// Black or white, whichever reads better on the brand colour.
+function textOn(color) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+  const light = .2126 * r + .7152 * g + .0722 * b;
+  return 1.05 / (light + .05) > (light + .05) / .0556 ? '#ffffff' : '#111111';
+}
+
+// ---- Cards. Logo and name are made once; the rest changes piece by piece, so a poll
+// never takes a button away from under the pointer or the focus.
+
+const cards = new Map();
+
+function createCard(app) {
+  const card = document.createElement('article'), brand = app.brand;
+  card.className = 'card';
+  card.draggable = true;
+  card.dataset.app = app.name;
+  card.setAttribute('aria-label', labelOf(app));
+  if (brand) {
+    card.dataset.tone = brand.tone;
+    const colors = { '--c-bg': brand.bg, '--c-fg': brand.fg, '--c-accent': brand.accent, '--c-on-accent': textOn(brand.accent) };
+    for (const name in colors) card.style.setProperty(name, colors[name]);
+  }
+  card.innerHTML = html`
+    <div class="card-head">
+      <h2 class="card-name">
+        ${brand?.logo && html`<img src="/logos/${brand.logo}" alt="${brand.wordmark ? labelOf(app) : ''}" draggable="false" ${brand.logo_h && html`style="height:${brand.logo_h}px"`}>`}
+        ${!(brand?.logo && brand.wordmark) && html`<span>${labelOf(app)}</span>`}
+      </h2>
+      <button type="button" class="btn btn-icon" data-key="menu" popovertarget="cardMenu" aria-expanded="false" aria-label="${labelOf(app)}: details and buttons" title="Details and buttons">${icon('settings')}</button>
+    </div>
+    <div class="card-live">
+      <p class="card-row state"></p>
+      <p class="card-row"></p>
+      <div class="card-actions"></div>
+      <div class="tools"></div>
+    </div>`;
+  return card;
+}
+
+function updateCard(card, app) {
+  const [stateRow, codeRow, actions, tools] = $('.card-live', card).children;
+  const state = stateOf(app), job = jobs.get(app.name);
+  const branch = app.branch === 'HEAD' ? 'detached HEAD' : app.branch;
+  const database = app.database === '(none)' ? '' : app.database;
+
+  card.classList.toggle('is-up', isUp(app));
+  stateRow.dataset.tone = state.tone || '';
+  setHtml(stateRow, html`<i class="lamp"></i><b>${state.word}</b>
+    ${state.since && html`<span class="since">${state.since}</span>`}
+    ${state.exit && html`<span class="exit">exit ${state.exit}</span>`}
+    <span class="mono" title="Port ${app.port}">:${app.port}</span>`);
+
+  setHtml(codeRow, html`${branch && html`<span class="branch" title="Branch ${branch}">${icon('branch')}<span class="branch-name mono">${branch}</span>
+      ${app.git_changes > 0 && html`<span class="dirty" title="${plural(app.git_changes, 'changed file')}"><span aria-hidden="true">±${app.git_changes}</span><span class="sr-only">${plural(app.git_changes, 'changed file')}</span></span>`}</span>`}
+    ${database && html`<span class="db mono" title="Database ${database}">${database}</span>`}`);
+
+  const run = action => html`<button type="button" class="btn btn-${action}" data-key="${action}" data-run="${action}" ${job && html`aria-disabled="true"`}>${
+    job?.action === action ? html`<i class="spinner"></i>${RUNS[action].doing}` : html`${icon(RUNS[action].icon)}${RUNS[action].label}`}</button>`;
+  const link = (key, href, symbol, label) => isShown(app, key) && html`<a class="btn ${key === 'access' && app.serving && 'btn-open'}" data-key="${key}" href="${href}" target="_blank" rel="noopener" draggable="false">${icon(symbol)}${label}<span class="sr-only"> (new tab)</span></a>`;
+  setHtml(actions, app.own ? html`<p class="own-note">This is the page you're on.</p>` : isUp(app) || app.state === 'restarting' ? html`
+    ${link('access', app.access_url || signInUrl(app, 'user'), 'external', buttonsOf(app).access)}
+    ${link('admin', signInUrl(app, 'admin'), 'shield', 'Admin')}
+    ${run('restart')}${run('stop')}` : run('start'));
+
+  setHtml(tools, html`${TOOLS.filter(tool => isShown(app, tool.key)).map(tool => {
+    if (tool.key === 'tests') return html`<a class="tool" data-key="tests" href="${testsUrl(app)}" target="_blank" rel="noopener" draggable="false" title="Test plans in myjira">Tests<span class="sr-only"> (new tab)</span></a>`;
+    const open = terminals.get(`${app.name}__${tool.key}`)?.state === 'live' || app.sessions.includes(tool.key);
+    return html`<button type="button" class="tool ${open && 'is-open'}" data-key="${tool.key}" data-terminal="${tool.key}" ${blocked(app, tool) && html`aria-disabled="true"`}>${tool.label}${open && html`<span class="sr-only"> (session is running)</span>`}</button>`;
+  })}${isShown(app, 'vite') && html`<button type="button" class="tool" data-key="vite" data-run="restart_vite" aria-label="Restart Vite" title="Restart Vite" ${(!isUp(app) || job) && html`aria-disabled="true"`}>${
+    job?.action === 'restart_vite' ? html`<i class="spinner"></i>` : icon('restart')}Vite</button>`}`);
+}
+
+// Why a tool can't open right now, or nothing.
+function blocked(app, tool) {
+  if (tool.inside && app.type !== 'process' && !isUp(app)) return `${labelOf(app)} has to be running: the ${tool.label.toLowerCase()} runs inside its container.`;
+  if (tool.key === 'logs' && app.state === 'not_found') return `${labelOf(app)} has no log yet. Start it first.`;
+}
+
+let dragged = null;
+
+function renderCards() {
+  if (dragged) return; // dragend renders again
+  const grid = $('#grid'), shown = shownApps();
+  shown.forEach((app, i) => {
+    if (!cards.has(app.name)) cards.set(app.name, createCard(app));
+    const card = cards.get(app.name);
+    updateCard(card, app);
+    if (grid.children[i] !== card) grid.insertBefore(card, grid.children[i] || null);
+  });
+  while (grid.children.length > shown.length) grid.lastElementChild.remove();
+  if (!shown.length) grid.innerHTML = '<p class="grid-empty">No apps in this group. They come from docker-compose.yml and dashboard/config/extra_clients.yml.</p>';
+}
+
+function renderBar() {
+  const tabs = $('#groupTabs');
+  tabs.dataset.active = group;
+  for (const tab of tabs.children) $('b', tab).textContent = apps.length ? apps.filter(app => app.group === tab.dataset.group).length : '';
+  selectTab(tabs, $(`[data-group="${group}"]`, tabs));
+  $('#grid').setAttribute('aria-labelledby', `tab-${group}`);
+
+  document.body.classList.toggle('is-offline', offline);
+  const shown = shownApps(), up = shown.filter(isUp).length;
+  const summary = offline ? "The dashboard server doesn't answer. Trying again." : shown.length ? `${up} running, ${shown.length - up} stopped` : '';
+  if ($('#summary').textContent !== summary) $('#summary').textContent = summary;
+
+  for (const button of $('#bulk').children) {
+    const { bulk: action } = button.dataset, busy = bulk?.action === action;
+    button.classList.toggle('is-busy', busy);
+    button.disabled = offline || Boolean(bulk) || !bulkApps(action).length;
+    setHtml(button, html`${busy ? html`<i class="spinner"></i>` : icon(RUNS[action].icon)}<span class="label">${
+      busy ? `${RUNS[action].doing} ${Math.min(bulk.done + 1, bulk.total)} of ${bulk.total}` : `${RUNS[action].label} all`}</span>`);
+  }
+}
+
+function render() {
+  renderBar();
+  if (apps.length) renderCards();
+}
+
+// ---- Status. Asks more often while something is starting, and not at all in a hidden tab.
+
+let refreshTimer, lastRefresh = 0;
+
+async function refresh() {
+  clearTimeout(refreshTimer);
+  const id = ++lastRefresh, settled = [...jobs].filter(([, job]) => job.finished).map(([name]) => name);
+  let data = null;
+  try { data = await api('/api/clients'); } catch { /* shown as offline */ }
+  if (id !== lastRefresh) return; // a newer request is on its way
+  offline = !Array.isArray(data);
+  if (!offline) {
+    apps = data;
+    settled.forEach(name => jobs.delete(name));
+    checkBooting();
+    restoreTerminals();
+  }
+  render();
+  if (!document.hidden) refreshTimer = setTimeout(refresh, booting.size || apps.some(app => stateOf(app).starting) ? 2500 : 8000);
+}
+
+// Starting takes a while. Say when the app is there, or that it died on the way.
+function checkBooting() {
+  for (const [name, { since, quiet }] of booting) {
+    const app = appNamed(name), label = app && labelOf(app);
+    const slow = app?.type === 'process' && Date.now() - since < 60000; // no container, so nothing to see until it listens
+    if (!app || app.serving) {
+      booting.delete(name);
+      if (app && !quiet) toast(`${label} is running.`, { type: 'success' });
+    } else if (!isUp(app) && !slow) {
+      booting.delete(name);
+      toast(app.type === 'process' ? `${label} didn't start within a minute.` : `${label} stopped again right after it started.`,
+        { type: 'error', action: 'Show its log', onAction: () => openTerminal(app.name, 'logs') });
     }
+  }
+}
 
-    _connect() {
-      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      this.ws = new WebSocket(proto + '//' + location.host + '/cable');
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(refreshTimer);
+  if (document.hidden) return;
+  refresh();
+  loadUsage();
+});
 
-      this.ws.onopen = () => {
-        this.ws.send(JSON.stringify({ command: 'subscribe', identifier: this.identifier }));
-      };
+async function runJob(app, action, quiet = false) {
+  const job = { action };
+  jobs.set(app.name, job);
+  booting.delete(app.name);
+  render();
+  let result;
+  try {
+    result = await api(`/api/clients/${app.name}/${action}`, { method: 'POST' });
+  } catch (error) {
+    result = { success: false, output: error.message };
+  }
+  job.finished = true;
+  if (result.success && (action === 'start' || action === 'restart')) booting.set(app.name, { since: Date.now(), quiet });
+  refresh();
+  return result;
+}
 
-      this.ws.onmessage = (event) => {
-        const msg = JSON.parse(event.data);
-        if (msg.type === 'ping' || msg.type === 'welcome') return;
-        if (msg.type === 'confirm_subscription') {
-          if (this.callbacks.connected) this.callbacks.connected();
-          return;
-        }
-        if (msg.type === 'reject_subscription') {
-          if (this.callbacks.disconnected) this.callbacks.disconnected();
-          return;
-        }
-        if (msg.message && this.callbacks.received) {
-          this.callbacks.received(msg.message);
-        }
-      };
+async function run(app, action) {
+  if (jobs.has(app.name)) return;
+  const result = await runJob(app, action), label = labelOf(app);
+  if (!result.success) reportFailure(`Couldn't ${RUNS[action].label.toLowerCase()} ${label}`, result.output);
+  else if (action === 'stop') toast(`Stopped ${label}.`, { action: 'Start again', onAction: () => run(appNamed(app.name), 'start') });
+  else if (action === 'restart_vite') toast(`Restarted Vite for ${label}.`, { type: 'success' });
+}
 
-      this.ws.onclose = () => {
-        if (this.callbacks.disconnected) this.callbacks.disconnected();
-      };
+function reportFailure(what, output) {
+  const reason = lastLine(output), long = String(output || '').trim() !== reason || reason.length > 160;
+  toast(`${what}. ${reason.length > 160 ? `${reason.slice(0, 160)}…` : reason}`.trim(),
+    { type: 'error', ...(long && { action: 'Show output', onAction: () => showOutput(what, output) }) });
+}
+
+// ---- The buttons for a whole group
+
+const bulkApps = action => shownApps().filter(app => !app.own && !jobs.has(app.name) &&
+  (action === 'start' ? !isUp(app) && app.state !== 'restarting' : isUp(app) || app.state === 'restarting'));
+
+async function runAll(action) {
+  const targets = bulkApps(action), names = listOf(targets.map(labelOf));
+  if (action !== 'start' && !await ask({
+    title: `${RUNS[action].label} ${plural(targets.length, 'app')}?`,
+    text: `${names}. Terminals inside ${targets.length === 1 ? 'it' : 'them'} close too.`,
+    yes: `${RUNS[action].label} ${targets.length === 1 ? 'it' : 'all'}`,
+    danger: action === 'stop'
+  })) return;
+
+  const waiting = [...targets], failed = [];
+  bulk = { action, done: 0, total: targets.length };
+  targets.forEach(app => jobs.set(app.name, { action })); // or someone starts one from its card while it waits
+  // Two at a time: the server has three threads, and the page needs one for the status.
+  await Promise.all([1, 2].map(async () => {
+    for (let app; (app = waiting.shift());) {
+      const result = await runJob(app, action, true);
+      if (!result.success) failed.push({ label: labelOf(app), output: result.output });
+      bulk.done++;
+      render();
     }
+  }));
+  bulk = null;
+  render();
+  if (!failed.length) return toast(`${RUNS[action].done} ${names}.`, { type: 'success' });
+  toast(`Couldn't ${RUNS[action].label.toLowerCase()} ${listOf(failed.map(f => f.label))}.`, {
+    type: 'error', action: 'Show output',
+    onAction: () => showOutput('What went wrong', failed.map(f => `${f.label}\n${f.output || 'No output'}`).join('\n\n'))
+  });
+}
 
-    send(data) {
-      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-        this.ws.send(JSON.stringify({
-          command: 'message',
-          identifier: this.identifier,
-          data: JSON.stringify(data)
-        }));
-      }
-    }
+// ---- Clicks
 
-    unsubscribe() {
-      if (this.ws) {
-        if (this.ws.readyState === WebSocket.OPEN) {
-          this.ws.send(JSON.stringify({ command: 'unsubscribe', identifier: this.identifier }));
-        }
-        this.ws.close();
-        this.ws = null;
-      }
-    }
+$('#grid').addEventListener('click', e => {
+  const button = e.target.closest('[data-key]');
+  if (!button) return;
+  const app = appNamed(button.closest('.card').dataset.app), { key } = button.dataset;
+  if (key === 'menu') {
+    e.preventDefault(); // togglePanel does what popovertarget would do
+    return togglePanel($('#cardMenu'), button, cardMenu(app));
   }
+  if (button.getAttribute('aria-disabled') === 'true') {
+    if (!jobs.has(app.name)) toast(key === 'vite' ? `${labelOf(app)} has to be running for that.` : blocked(app, TOOLS.find(tool => tool.key === key)));
+  } else if (button.dataset.run) run(app, button.dataset.run);
+  else if (button.dataset.terminal) openTerminal(app.name, button.dataset.terminal);
+});
+$('#bulk').addEventListener('click', e => {
+  const button = e.target.closest('[data-bulk]');
+  if (button) runAll(button.dataset.bulk);
+});
+$('#refresh').addEventListener('click', async e => {
+  const button = e.currentTarget;
+  setHtml(button, html`<i class="spinner"></i>`);
+  await Promise.all([refresh(), loadUsage()]);
+  setHtml(button, icon('restart'));
+});
+setupTabs($('#groupTabs'), tab => {
+  group = tab.dataset.group;
+  store.set(GROUP_KEY, group);
+  setFull(false);
+  $('#apps').scrollTop = 0;
+  render();
+});
 
-  // ---- Toast ----
-  function toast(message, type) {
-    type = type || 'info';
-    const el = document.createElement('div');
-    el.className = 'toast toast-' + type;
-    el.textContent = message;
-    document.getElementById('toastContainer').appendChild(el);
-    setTimeout(function() { el.remove(); }, 3500);
-  }
+// ---- Card menu: what the card has no room for, and its settings
 
-  // ---- API ----
-  async function fetchClients() {
-    const res = await fetch('/api/clients');
-    return res.json();
-  }
+function cardMenu(app) {
+  const facts = { Status: app.status, Container: app.container_name, Folder: app.host_path, Database: app.database, Branch: app.branch };
+  const order = shownApps().map(other => other.name), at = order.indexOf(app.name);
+  return html`<h2 id="cardMenuTitle">${labelOf(app)}</h2>
+    <dl>${Object.entries(facts).map(([name, value]) => value && html`<dt>${name}</dt><dd>${value}</dd>`)}</dl>
+    <h3>Buttons on this card</h3>
+    <div class="checks" data-app="${app.name}">${Object.entries(buttonsOf(app)).map(([key, label]) =>
+      html`<label><input type="checkbox" data-key="${key}" ${isShown(app, key) && html`checked`}>${label}</label>`)}</div>
+    <h3>Position</h3>
+    <div class="panel-actions" data-app="${app.name}">
+      <button type="button" class="btn" data-key="earlier" ${at === 0 && html`disabled`}>${icon('left')}Move left</button>
+      <button type="button" class="btn" data-key="later" ${at === order.length - 1 && html`disabled`}>Move right${icon('right')}</button>
+    </div>`;
+}
+$('#cardMenu').addEventListener('change', e => {
+  const name = e.target.closest('[data-app]').dataset.app, all = store.get(BUTTONS_KEY, {});
+  all[name] = { ...all[name], [e.target.dataset.key]: e.target.checked };
+  store.set(BUTTONS_KEY, all);
+  renderCards();
+});
+$('#cardMenu').addEventListener('click', e => {
+  const button = e.target.closest('.panel-actions button');
+  if (!button) return;
+  const name = button.parentElement.dataset.app, order = shownApps().map(app => app.name), earlier = button.dataset.key === 'earlier';
+  moveCard(name, order[order.indexOf(name) + (earlier ? -1 : 1)], earlier);
+  cards.get(name).scrollIntoView({ block: 'nearest' });
+  setHtml($('#cardMenu'), cardMenu(appNamed(name)));
+  placePanel($('#cardMenu'));
+});
+$('#apps').addEventListener('scroll', () => { if (!$('#cardMenu').contains(document.activeElement)) $('#cardMenu').hidePopover(); });
 
-  async function clientAction(name, action) {
-    const btn = document.querySelector('[data-action="' + action + '-' + name + '"]');
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = '<div class="spinner"></div> ' + action + '...';
-    }
-    try {
-      const res = await fetch('/api/clients/' + name + '/' + action, {
-        method: 'POST',
-        headers: { 'X-CSRF-Token': CSRF_TOKEN }
-      });
-      const data = await res.json();
-      toast(name + ': ' + action + ' ' + (data.success ? 'succeeded' : 'failed'), data.success ? 'success' : 'error');
-      setTimeout(refreshClients, 1500);
-    } catch(err) {
-      toast(name + ': ' + action + ' failed - ' + err.message, 'error');
-    }
-    if (btn) btn.disabled = false;
-  }
+// ---- Dragging cards
 
-  // ---- Bulk lifecycle actions ----
-  // Fan out the existing per-client start/stop/restart routes concurrently.
-  // Deliberately NOT clientAction(): that toasts on every call and refreshes per
-  // request, which would spam ~12 toasts and thrash the grid mid-batch.
-  let bulkInFlight = false;
-  const BULK_LABELS = { start: 'Start all', stop: 'Stop all', restart: 'Restart all' };
-  const BULK_VERBS  = { start: 'Starting',  stop: 'Stopping',  restart: 'Restarting' };
-  const BULK_PAST   = { start: 'started',   stop: 'stopped',   restart: 'restarted' };
-  const BULK_BTN_ID = { start: 'bulkStartBtn', stop: 'bulkStopBtn', restart: 'bulkRestartBtn' };
-
-  function setBulkButtonsDisabled(disabled) {
-    Object.values(BULK_BTN_ID).forEach(function(id) {
-      const b = document.getElementById(id);
-      if (b) b.disabled = disabled;
-    });
-  }
-
-  async function bulkAction(action) {
-    if (bulkInFlight) return;
-
-    // Target set: 'start' affects everything not running; 'stop'/'restart' affect running.
-    const targets = clients.filter(function(c) {
-      if ((c.group || 'icentris') !== currentGroup) return false;
-      return action === 'start' ? c.state !== 'running' : c.state === 'running';
-    });
-    if (targets.length === 0) {
-      toast('Nothing to ' + action, 'info');
-      return;
-    }
-    if (action === 'stop' && !confirm('Stop all ' + targets.length + ' running clients?')) return;
-
-    bulkInFlight = true;
-    setBulkButtonsDisabled(true);
-
-    const btn   = document.getElementById(BULK_BTN_ID[action]);
-    const label = btn ? btn.querySelector('.bulk-label') : null;
-    const total = targets.length;
-    let done = 0;
-    function updateProgress() {
-      if (label) label.textContent = BULK_VERBS[action] + ' ' + done + '/' + total;
-    }
-    updateProgress();
-
-    const results = await Promise.allSettled(targets.map(function(c) {
-      return fetch('/api/clients/' + c.name + '/' + action, {
-        method: 'POST',
-        headers: { 'X-CSRF-Token': CSRF_TOKEN }
-      })
-        .then(function(r) { return r.json(); })
-        .then(function(d) { return { ok: !!d.success, output: d.output }; })
-        .finally(function() { done++; updateProgress(); });
-    }));
-
-    // Tally results; surface each failure (rejected OR success===false) as a toast.
-    let ok = 0;
-    let failed = 0;
-    results.forEach(function(res, i) {
-      if (res.status === 'fulfilled' && res.value.ok) {
-        ok++;
-      } else {
-        failed++;
-        const name = targets[i].name;
-        const reason = res.status === 'rejected'
-          ? ((res.reason && res.reason.message) || 'request failed')
-          : (res.value.output || 'failed');
-        toast(name + ': ' + action + ' failed — ' + reason, 'error');
-      }
-    });
-
-    toast(BULK_PAST[action] + ' ' + ok + '/' + total + (failed ? ' (' + failed + ' failed)' : ''),
-          failed ? 'error' : 'success');
-
-    if (label) label.textContent = BULK_LABELS[action];
-    bulkInFlight = false;
-    setBulkButtonsDisabled(false);
-    refreshClients();
-  }
-
-  // ---- Render ----
-  function getStateBadge(state, serving) {
-    if (state === 'running') {
-      // Container is up but its serving port isn't accepting connections — a front
-      // proxy is down or the app is still booting. Amber beats a misleading green.
-      if (serving === false) return '<span class="badge badge-starting" title="Container is up but not responding on its port yet">Starting…</span>';
-      return '<span class="badge badge-running">Running</span>';
-    }
-    if (state === 'exited')     return '<span class="badge badge-exited">Exited</span>';
-    if (state === 'restarting') return '<span class="badge badge-starting">Restarting</span>';
-    if (state === 'created')    return '<span class="badge badge-starting">Created</span>';
-    return '<span class="badge badge-notfound">Not Found</span>';
-  }
-
-  // Dashboard origin on a specific host (keeps the current port).
-  function dashOrigin(host) {
-    return window.location.protocol + '//' + host + (window.location.port ? ':' + window.location.port : '');
-  }
-
-  // Action button definitions — order here is the default for unused actions.
-  // Sorted at render time by per-client click frequency (most-used first).
-  function buildActions(c, isRunning) {
-    const disabledAttr = isRunning ? '' : 'disabled';
-    const accessStyle  = isRunning ? '' : 'style="opacity:0.4;pointer-events:none"';
-    const term = function(type) { return 'onclick="bumpAction(\'' + c.name + '\',\'' + type + '\');openTerminal(\'' + c.name + '\',\'' + type + '\')"'; };
-
-    const actions = [
-      { key: 'access', html:
-        // User session lives on localhost, admin on 127.0.0.1 — separate cookie
-        // jars, so both can be signed in at once (Avon hides logout).
-        '<a class="btn btn-sm btn-accent" href="' + (c.access_url || (dashOrigin('localhost') + '/api/clients/' + c.name + '/dev_login?role=user')) + '" target="_blank" onclick="bumpAction(\'' + c.name + '\',\'access\')" ' + accessStyle + ' title="Sign in as the dev user">' +
-          '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg> ' + (c.admin_login ? 'User' : 'Access') + '</a>'
-      },
-      { key: 'console', html:
-        '<button class="btn btn-sm" ' + term('console') + ' ' + disabledAttr + ' title="Rails Console">' +
-          '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg> Console</button>'
-      },
-      { key: 'logs', html:
-        '<button class="btn btn-sm" ' + term('logs') + ' ' + disabledAttr + ' title="View Logs">' +
-          '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg> Logs</button>'
-      },
-      { key: 'terminal', html:
-        '<button class="btn btn-sm btn-green" ' + term('terminal') + ' title="Host terminal">' +
-          '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="M6 8l4 4-4 4"></path><line x1="12" y1="16" x2="18" y2="16"></line></svg> Terminal</button>'
-      },
-      { key: 'worker', html:
-        '<button class="btn btn-sm btn-purple" ' + term('worker') + ' ' + disabledAttr + ' title="Resque Worker">' +
-          '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path><path d="M4.93 4.93a10 10 0 0 0 0 14.14"></path></svg> Worker</button>'
-      },
-      { key: 'scheduler', html:
-        '<button class="btn btn-sm btn-orange" ' + term('scheduler') + ' ' + disabledAttr + ' title="Resque Scheduler">' +
-          '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg> Scheduler</button>'
-      },
-      { key: 'claude', html:
-        '<button class="btn btn-sm btn-claude" ' + term('claude') + ' title="Claude Code in host directory">' +
-          '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2l2.39 6.95H21l-5.3 4.04L17.78 20 12 15.77 6.22 20l1.84-7.01L3 8.95h6.61L12 2z"></path></svg> Claude</button>'
-      },
-      { key: 'tests', html:
-        '<a class="btn btn-sm btn-tests" href="http://localhost:1200/projects/' + myjiraSlug(c.name) + '/test_plans" target="_blank" onclick="bumpAction(\'' + c.name + '\',\'tests\')" title="Test plans in myjira">' +
-          '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 2h6v6l5 10a2 2 0 0 1-1.8 2.9H5.8A2 2 0 0 1 4 18l5-10V2z"></path><line x1="9" y1="2" x2="15" y2="2"></line></svg> Tests</a>'
-      }
-    ];
-
-    if (c.admin_login && !c.access_url) {
-      actions.splice(1, 0, { key: 'admin', html:
-        '<a class="btn btn-sm btn-accent" href="' + dashOrigin('127.0.0.1') + '/api/clients/' + c.name + '/dev_login?role=admin" target="_blank" onclick="bumpAction(\'' + c.name + '\',\'admin\')" ' + accessStyle + ' title="Sign in as the dev admin (opens on 127.0.0.1)">' +
-          '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg> Admin</a>'
-      });
-    }
-
-    if (c.vite_service) {
-      actions.push({ key: 'vite', html:
-        '<button class="btn btn-sm btn-yellow" data-action="restart_vite-' + c.name + '" ' + disabledAttr + ' onclick="bumpAction(\'' + c.name + '\',\'vite\');clientAction(\'' + c.name + '\',\'restart_vite\')" title="Restart Vite (' + c.vite_service + ')">' +
-          '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg> Vite</button>'
-      });
-    }
-
-    return actions;
-  }
-
-  // Map a dashboard client name to its myjira project slug.
-  // PYR platform clients get a "pyr-" prefix; standalone apps use their bare name.
-  function myjiraSlug(name) {
-    const pyrClients = ['avon', 'naturessunshine', 'stampinup', 'monat', 'partylite'];
-    if (pyrClients.indexOf(name) !== -1) return 'pyr-' + name;
-    return name;
-  }
-
-  function clientFreqTotal(name, allFreq) {
-    const f = allFreq[name];
-    if (!f) return 0;
-    let total = 0;
-    for (const k in f) total += f[k];
-    return total;
-  }
-
-  const GROUP_KEY = 'pyr_dashboard_group';
-  let currentGroup = (function() {
-    try { return localStorage.getItem(GROUP_KEY) || 'icentris'; } catch(e) { return 'icentris'; }
-  })();
-
-  // Cards already on screen — lets the entrance animation run only for cards
-  // that are new to the view, not on every 8s poll re-render.
-  let seenCards = new Set();
-
-  function setGroup(group) {
-    if (group === currentGroup) return;
-    currentGroup = group;
-    seenCards = new Set();
-    try { localStorage.setItem(GROUP_KEY, group); } catch(e) {}
-    renderClients(clients);
-  }
-
-  function renderClients(data) {
-    clients = data;
-    document.getElementById('groupTabs').dataset.active = currentGroup;
-    document.querySelectorAll('.group-tab').forEach(function(t) {
-      const active = t.dataset.group === currentGroup;
-      t.classList.toggle('active', active);
-      t.setAttribute('aria-selected', active ? 'true' : 'false');
-    });
-    document.querySelectorAll('.group-count').forEach(function(el) {
-      el.textContent = data.filter(function(c) { return (c.group || 'icentris') === el.dataset.count; }).length;
-    });
-    data = data.filter(function(c) { return (c.group || 'icentris') === currentGroup; });
-    const grid = document.getElementById('grid');
-    document.getElementById('loading').style.display = 'none';
-    grid.style.display = 'flex';
-
-    const running = data.filter(function(c) { return c.state === 'running'; }).length;
-    const stopped = data.length - running;
-    document.getElementById('statusSummary').innerHTML =
-      '<span class="stat"><span class="dot green"></span>' + running + ' running</span>' +
-      '<span class="stat"><span class="dot red"></span>' + stopped + ' stopped</span>';
-
-    const allFreq  = getActionFreq();
-    const order    = getCardOrder();
-    const orderMap = {};
-    order.forEach(function(n, i) { orderMap[n] = i; });
-
-    const sortedData = data.slice().sort(function(a, b) {
-      const aHas = a.name in orderMap;
-      const bHas = b.name in orderMap;
-      if (aHas && bHas) return orderMap[a.name] - orderMap[b.name];
-      if (aHas) return -1;
-      if (bHas) return 1;
-      return clientFreqTotal(b.name, allFreq) - clientFreqTotal(a.name, allFreq);
-    });
-
-    let enterIdx = 0;
-    grid.innerHTML = sortedData.map(function(c) {
-      const isRunning = c.state === 'running';
-      const lifecycle = isRunning
-        ? '<button class="btn btn-sm btn-red" data-action="stop-' + c.name + '" onclick="clientAction(\'' + c.name + '\',\'stop\')">' +
-            '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1"></rect></svg> Stop</button>' +
-          '<button class="btn btn-sm btn-yellow" data-action="restart-' + c.name + '" onclick="clientAction(\'' + c.name + '\',\'restart\')">' +
-            '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg> Restart</button>'
-        : '<button class="btn btn-sm btn-green" data-action="start-' + c.name + '" onclick="clientAction(\'' + c.name + '\',\'start\')">' +
-            '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Start</button>' +
-          '<button class="btn btn-sm btn-yellow" data-action="restart-' + c.name + '" onclick="clientAction(\'' + c.name + '\',\'restart\')">' +
-            '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg> Restart</button>';
-
-      const allActions  = buildActions(c, isRunning);
-      const actionsHtml = allActions
-        .filter(function(a) { return isButtonEnabled(c.name, a.key); })
-        .map(function(a) { return a.html; }).join('');
-
-      const settingsHtml =
-        '<div class="card-settings">' +
-          '<div class="settings-title">Visible buttons</div>' +
-          '<div class="settings-list">' +
-            allActions.map(function(a) {
-              const checked = isButtonEnabled(c.name, a.key) ? 'checked' : '';
-              return '<label class="settings-row">' +
-                '<input type="checkbox" ' + checked +
-                  ' onchange="toggleCardButton(\'' + c.name + '\',\'' + a.key + '\')">' +
-                '<span>' + a.key + '</span></label>';
-            }).join('') +
-          '</div>' +
-        '</div>';
-
-      const gearHtml =
-        '<button class="card-gear" onclick="toggleCardSettings(\'' + c.name + '\')" title="Card settings">' +
-          '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>' +
-        '</button>';
-
-      const isNew = !seenCards.has(c.name);
-      const cardCls = 'card' + (openSettings.has(c.name) ? ' settings-open' : '') +
-        (isRunning ? ' is-running' : '') + (isNew ? ' card-enter' : '');
-      const b = c.brand;
-      let cardStyle = isNew ? '--i:' + (enterIdx++) + ';' : '';
-      if (b) cardStyle += '--b-bg:' + b.bg + ';--b-fg:' + b.fg + ';--b-accent:' + b.accent + ';';
-      const toneAttr = b ? ' data-brand data-tone="' + (b.tone || 'dark') + '"' : '';
-      const titleHtml = b && b.logo
-        ? '<h3 class="card-logo' + (b.wordmark ? ' is-wordmark' : '') + '" title="' + c.name + '">' +
-            '<img src="/logos/' + b.logo + '" alt="' + c.name + '"' + (b.logo_h ? ' style="height:' + b.logo_h + 'px"' : '') + '>' +
-            (b.wordmark ? '' : '<span>' + c.name.replace(/_/g, ' ') + '</span>') + '</h3>'
-        : '<h3>' + c.name + '</h3>';
-
-      return '<div class="' + cardCls + '"' + (cardStyle ? ' style="' + cardStyle + '"' : '') + toneAttr + ' draggable="true" data-client="' + c.name + '">' +
-        '<div class="card-header">' +
-          '<div class="card-title">' +
-            titleHtml + getStateBadge(c.state, c.serving) +
-          '</div>' +
-          gearHtml +
-        '</div>' +
-        (c.branch ? '<div class="card-branch"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="3" x2="6" y2="15"></line><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg><span class="branch-name">' + c.branch + '</span>' +
-          (c.git_dirty ? '<span class="branch-dirty" title="Uncommitted changes' + (c.git_changes ? ' (' + c.git_changes + ' files)' : '') + '">●</span>' : '') +
-          '</div>' : '') +
-        '<div class="card-meta">' +
-          '<div class="meta-item"><span class="meta-label">Port</span><span class="meta-value">' + c.port + '</span></div>' +
-          '<div class="meta-item"><span class="meta-label">DB</span><span class="meta-value">' + c.database + '</span></div>' +
-          '<div class="meta-item"><span class="meta-label">Uptime</span><span class="meta-value">' + c.status + '</span></div>' +
-        '</div>' +
-        '<div class="card-actions">' +
-          lifecycle +
-          actionsHtml +
-        '</div>' +
-        settingsHtml +
-        '</div>';
-    }).join('');
-    sortedData.forEach(function(c) { seenCards.add(c.name); });
-  }
-
-  // ---- Tabbed Terminal System ----
-  // terminals[clientName][type] = { term, fitAddon, resizeObserver, subscription, paneEl, bodyEl }
-  const TERM_THEME = {
-    background: '#27282c', foreground: '#f5f5f6', cursor: '#e4e4e7',
-    selectionBackground: 'rgba(228,228,231,0.25)',
-    black: '#3a3b41', red: '#f07178', green: '#7ccf94', yellow: '#e5c35c',
-    blue: '#8fb3e8', magenta: '#c8a2e0', cyan: '#7fd0d0', white: '#e4e4e7',
-    brightBlack: '#7a7c84', brightRed: '#ee8a90', brightGreen: '#aed4a9',
-    brightYellow: '#e8cc85', brightBlue: '#adbfd1', brightMagenta: '#ccb7d9',
-    brightCyan: '#aad4ce', brightWhite: '#ffffff'
+{
+  const grid = $('#grid');
+  let target = null, before = false;
+  const mark = (card, side) => {
+    grid.querySelectorAll('.drop-before, .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+    target = card;
+    before = side;
+    card?.classList.add(side ? 'drop-before' : 'drop-after');
   };
+  grid.addEventListener('dragstart', e => {
+    dragged = e.target.closest?.('.card');
+    if (!dragged) return;
+    dragged.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dragged.dataset.app);
+  });
+  grid.addEventListener('dragover', e => {
+    if (!dragged) return;
+    e.preventDefault();
+    const card = e.target.closest('.card');
+    if (!card || card === dragged) return;
+    const box = card.getBoundingClientRect();
+    mark(card, e.clientX < box.left + box.width / 2);
+  });
+  grid.addEventListener('drop', e => {
+    if (!dragged) return;
+    e.preventDefault();
+    const name = dragged.dataset.app;
+    dragged.classList.remove('dragging');
+    dragged = null;
+    if (target) moveCard(name, target.dataset.app, before);
+  });
+  grid.addEventListener('dragend', () => {
+    dragged?.classList.remove('dragging');
+    dragged = null;
+    mark(null);
+    renderCards();
+  });
+}
 
-  let activeClient = null;
-  let activeType   = null;
+// ---------------------------------------------------------------- Terminals
+//
+// A tab is one subscription to TerminalChannel. The program behind it runs on the server and
+// keeps running when the tab or the page closes, until "End session". Only logs end with
+// their tab: there is nothing to come back to.
 
-  function openTerminal(clientName, type) {
-    if (terminals[clientName] && terminals[clientName][type]) {
-      switchTo(clientName, type);
-      return;
-    }
-    if (!terminals[clientName]) terminals[clientName] = {};
+const OPEN_KEY = 'pyr_open_terminals';    // [{client, type, active}]
+const FULL_KEY = 'pyr_terminal_full';
+const QUEUE_KEY = 'pyr_input_queues';     // {app: {type: text}}
+const CLAUDE_KEY = 'pyr_claude_settings'; // {app: {model, effort}}
+const QUIET_MS = 2000; // the queue goes on after this long without output
 
-    const panes = document.getElementById('terminalPanes');
-    const paneEl = document.createElement('div');
-    paneEl.className = 'terminal-pane';
+const TERM_THEME = {
+  background: '#27282c', foreground: '#f5f5f6', cursor: '#e4e4e7',
+  selectionBackground: 'rgba(228,228,231,0.25)',
+  black: '#3a3b41', red: '#f07178', green: '#7ccf94', yellow: '#e5c35c',
+  blue: '#8fb3e8', magenta: '#c8a2e0', cyan: '#7fd0d0', white: '#e4e4e7',
+  brightBlack: '#7a7c84', brightRed: '#ee8a90', brightGreen: '#aed4a9',
+  brightYellow: '#e8cc85', brightBlue: '#adbfd1', brightMagenta: '#ccb7d9',
+  brightCyan: '#aad4ce', brightWhite: '#ffffff'
+};
+const STATE_WORDS = { connecting: 'connecting', live: 'running', lost: 'connection lost', ended: 'ended' };
 
-    // The pane is a flex-row (body + queue panel sit side-by-side). For the
-    // Claude toolbar we need a column, so wrap the toolbar + body in an inner
-    // column container and leave the queue panel as a row-sibling below.
-    const paneMainEl = document.createElement('div');
-    paneMainEl.className = 'terminal-pane-main';
+const terminals = new Map(); // "avon__logs" -> TerminalTab, in the order of the tabs
+let activeTab = null;
 
-    // Claude-only: per-session toolbar with Model + Effort dropdowns + voice
-    // + history. Values are scoped to {clientName}, persisted in localStorage,
-    // and pushed to this specific subscription via /model or /effort slash
-    // commands. Voice input uses the browser SpeechRecognition API. History
-    // is Redis-backed via /api/claude/history.
-    let claudeToolbarEl    = null;
-    let claudeVoiceBarEl   = null;
-    let claudeHistoryPanel = null;
-    let claudeMicFabEl     = null;
-    if (type === 'claude') {
-      const cfg = getClaudeSettings(clientName);
-      claudeToolbarEl = document.createElement('div');
-      claudeToolbarEl.className = 'claude-toolbar';
-      claudeToolbarEl.innerHTML =
-        '<label class="claude-ctrl-field"><span>Model</span>' +
-          '<select data-role="claude-model">' +
-            '<option value="default">default</option>' +
-            '<option value="sonnet">sonnet</option>' +
-            '<option value="opus">opus</option>' +
-            '<option value="haiku">haiku</option>' +
-          '</select>' +
-        '</label>' +
-        '<label class="claude-ctrl-field"><span>Effort</span>' +
-          '<select data-role="claude-effort">' +
-            '<option value="default">default</option>' +
-            '<option value="low">low</option>' +
-            '<option value="medium">medium</option>' +
-            '<option value="high">high</option>' +
-            '<option value="max">max</option>' +
-          '</select>' +
-        '</label>' +
-        '<button class="claude-tool-btn" data-role="claude-mic" title="Voice input (Chrome)">' +
-          '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><line x1="12" y1="18" x2="12" y2="22"></line></svg>' +
-          '<span>Voice</span>' +
-        '</button>' +
-        '<button class="claude-tool-btn" data-role="claude-history" title="Prompt history">' +
-          '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"></path><circle cx="12" cy="12" r="9"></circle></svg>' +
-          '<span>History</span>' +
-        '</button>' +
-        '<span class="claude-toolbar-hint">' + clientName + '</span>';
-      claudeToolbarEl.querySelector('[data-role=claude-model]').value  = cfg.model;
-      claudeToolbarEl.querySelector('[data-role=claude-effort]').value = cfg.effort;
-      paneMainEl.appendChild(claudeToolbarEl);
+const claudeSettings = name => ({ model: 'default', effort: 'default', ...store.get(CLAUDE_KEY, {})[name] });
 
-      // Voice input bar (hidden by default — revealed when mic is toggled on)
-      claudeVoiceBarEl = document.createElement('div');
-      claudeVoiceBarEl.className = 'claude-voice-bar';
-      claudeVoiceBarEl.innerHTML =
-        '<div class="claude-voice-indicator"><span class="mic-dot"></span><span class="mic-label">Listening…</span></div>' +
-        '<textarea class="claude-voice-text" placeholder="Speak… (Esc to cancel · Enter to send)" spellcheck="false"></textarea>' +
-        '<button class="btn btn-sm btn-accent" data-role="voice-send">Send &#9166;</button>' +
-        '<button class="btn btn-sm" data-role="voice-cancel">Cancel</button>';
-      paneMainEl.appendChild(claudeVoiceBarEl);
+class TerminalTab {
+  constructor(app, type) {
+    this.app = app.name;
+    this.type = type;
+    this.key = `${app.name}__${type}`;
+    this.appLabel = labelOf(app);
+    this.typeLabel = TOOLS.find(tool => tool.key === type).label;
+    this.label = `${this.appLabel} ${this.typeLabel}`;
+    this.accent = app.brand?.accent;
+    this.state = 'connecting';
+    this.typedAhead = '';
+    this.pane = $('#paneTemplate').content.firstElementChild.cloneNode(true);
+    if (type !== 'claude') this.pane.querySelectorAll('[data-claude]').forEach(el => el.remove());
+    $('#panes').append(this.pane);
+  }
 
-      // History panel (hidden by default — revealed when History btn clicked)
-      claudeHistoryPanel = document.createElement('div');
-      claudeHistoryPanel.className = 'claude-history-panel';
-      claudeHistoryPanel.innerHTML =
-        '<div class="claude-history-head">' +
-          '<span>Prompt history · ' + clientName + '</span>' +
-          '<div style="flex:1"></div>' +
-          '<button class="btn btn-sm btn-red" data-role="history-clear">Clear</button>' +
-          '<button class="btn btn-sm" data-role="history-close">&times;</button>' +
-        '</div>' +
-        '<div class="claude-history-list" data-role="history-list">' +
-          '<div class="claude-history-empty">Loading…</div>' +
-        '</div>';
-      paneMainEl.appendChild(claudeHistoryPanel);
-    }
+  part(role) { return $(`[data-role="${role}"]`, this.pane); }
 
-    const bodyEl = document.createElement('div');
-    bodyEl.className = 'terminal-body';
-    if (type === 'claude') bodyEl.classList.add('terminal-body-claude');
-    paneMainEl.appendChild(bodyEl);
-
-    // Claude-only: floating mic button overlaid at the bottom-right of the
-    // terminal body, so users can speak right next to the prompt without
-    // reaching for the toolbar. Wired to the same startRecognition() below.
-    if (type === 'claude') {
-      claudeMicFabEl = document.createElement('button');
-      claudeMicFabEl.className = 'claude-mic-fab';
-      claudeMicFabEl.type = 'button';
-      claudeMicFabEl.title = 'Voice input — speak instead of typing';
-      claudeMicFabEl.innerHTML =
-        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><line x1="12" y1="18" x2="12" y2="22"></line></svg>';
-      bodyEl.appendChild(claudeMicFabEl);
-    }
-
-    paneEl.appendChild(paneMainEl);
-
-    // Per-pane input queue panel (hidden until user opens it via the ≡ button)
-    const queueEl = document.createElement('div');
-    queueEl.className = 'queue-panel';
-    queueEl.innerHTML =
-      '<div class="queue-header">' +
-        '<span>Input Queue</span>' +
-        '<button class="queue-close-btn" title="Close panel">&times;</button>' +
-      '</div>' +
-      '<div class="queue-help">One command per line. Enter is appended automatically. Edit any line freely; the cursor advances as lines are sent.</div>' +
-      '<textarea class="queue-textarea" spellcheck="false" placeholder="first command\nsecond command\nthird command"></textarea>' +
-      '<div class="queue-actions">' +
-        '<button class="queue-run-btn" title="Run all (auto-advance when output is idle)">&#9654; Run All</button>' +
-        '<button class="queue-next-btn" title="Send the next line manually">&#9197; Next</button>' +
-        '<button class="queue-pause-btn" title="Pause auto-run">&#9208; Pause</button>' +
-        '<button class="queue-reset-btn" title="Reset cursor to top">&#9198; Reset</button>' +
-      '</div>' +
-      '<div class="queue-status">Ready · 0 sent</div>';
-    paneEl.appendChild(queueEl);
-
-    panes.appendChild(paneEl);
-
-    // CRITICAL: open the terminal panel and make THIS pane visible BEFORE
-    // creating the xterm + subscription, so fitAddon.fit() can compute real
-    // cols/rows from a non-zero-sized container. Otherwise the backend
-    // spawns the PTY at the default 80x24 and TUIs like `claude` render narrow.
-    document.getElementById('terminalPanel').classList.add('open');
-    Object.values(terminals).forEach(function(types) {
-      Object.values(types).forEach(function(e) { e.paneEl.style.display = 'none'; });
-    });
-    paneEl.style.display = 'flex';
-    activeClient = clientName;
-    activeType   = type;
-
-    const term = new Terminal({
+  // The pane has to be visible by now. Otherwise xterm measures nothing, the program starts
+  // with 80x24, and full-screen programs such as Claude stay narrow.
+  start(resume) {
+    const body = this.part('body');
+    this.term = new Terminal({
       theme: TERM_THEME,
       fontFamily: "'SF Mono','Cascadia Code','Fira Code','JetBrains Mono',monospace",
       fontSize: 13, lineHeight: 1.3, cursorBlink: true, scrollback: 5000
     });
-    const fitAddon = new FitAddon.FitAddon();
-    term.loadAddon(fitAddon);
-    term.loadAddon(new WebLinksAddon.WebLinksAddon());
-    term.open(bodyEl);
-
-    // Force a synchronous layout pass and fit BEFORE subscribing.
-    // bodyEl.offsetHeight forces layout; fit() then reads real dimensions.
-    void bodyEl.offsetHeight;
-    try { fitAddon.fit(); } catch(e) {}
-
-    const entry = {
-      term, fitAddon, resizeObserver: null, subscription: null, paneEl, bodyEl, queueEl,
-      live: false,
-      // Input-queue state
-      queueCursor: 0,
-      queueAuto: false,
-      queueAutoTimer: null,
-      queueLastOutputAt: Date.now()
-    };
-    terminals[clientName][type] = entry;
-
-    // Restore previously saved queue contents for this client+type
-    const queueTextarea = queueEl.querySelector('.queue-textarea');
-    queueTextarea.value = loadQueueContents(clientName, type);
-    updateQueueStatus(entry);
-
-    // Wire up queue panel buttons + textarea persistence
-    queueEl.querySelector('.queue-close-btn').addEventListener('click', function() { toggleQueue(clientName, type); });
-    queueEl.querySelector('.queue-run-btn').addEventListener('click',   function() { runQueueAll(clientName, type); });
-    queueEl.querySelector('.queue-next-btn').addEventListener('click',  function() { sendQueueNext(clientName, type); });
-    queueEl.querySelector('.queue-pause-btn').addEventListener('click', function() { pauseQueue(clientName, type); });
-    queueEl.querySelector('.queue-reset-btn').addEventListener('click', function() { resetQueue(clientName, type); });
-    queueTextarea.addEventListener('input', function() {
-      saveQueueContents(clientName, type, queueTextarea.value);
-      updateQueueStatus(entry);
+    this.fitAddon = new FitAddon.FitAddon();
+    this.term.loadAddon(this.fitAddon);
+    this.term.loadAddon(new WebLinksAddon.WebLinksAddon((event, href) => {
+      Object.assign(document.createElement('a'), { href, target: '_blank', rel: 'noopener' }).click();
+    }));
+    this.term.open(body);
+    this.term.textarea.setAttribute('aria-label', this.label);
+    // When the box changes, the browser moves the scroll position. xterm takes that for the
+    // person scrolling up and stops following the output. So only count a settled size.
+    this.viewport = $('.xterm-viewport', body);
+    this.viewport.addEventListener('scroll', () => {
+      const { viewportY, baseY } = this.term.buffer.active;
+      if (this.viewport.clientHeight === this.settledHeight) this.scrolledUp = viewportY < baseY;
     });
-
-    const subParams = { channel: 'TerminalChannel', client: clientName, type: type, cols: term.cols, rows: term.rows };
-    if (type === 'claude') {
-      const claudeCfg = getClaudeSettings(clientName);
-      subParams.model  = claudeCfg.model;
-      subParams.effort = claudeCfg.effort;
-    }
-    const subscription = new CableSubscription(
-      subParams,
-      {
-        received: function(data) {
-          if (data.output) {
-            term.write(data.output);
-            entry.queueLastOutputAt = Date.now();
-          }
-          if (data.error) term.write('\r\n\x1b[31m' + data.error + '\x1b[0m\r\n');
-          if (data.reattached) { entry.live = true; renderTabs(); }
-          if (data.exited)     { entry.live = false; renderTabs(); saveOpenSessions(); }
-        },
-        connected: function() {
-          entry.live = true;
-          renderTabs();
-          term.focus();
-          saveOpenSessions();
-          // Re-fit + re-send on connect in case anything changed during the round trip
-          try { fitAddon.fit(); } catch(e) {}
-          subscription.send({ type: 'resize', cols: term.cols, rows: term.rows });
-        },
-        disconnected: function() {
-          entry.live = false;
-          renderTabs();
-        }
-      }
-    );
-    entry.subscription = subscription;
-
-    // ---- Keystroke capture (Claude only) ----
-    // Accumulate printable characters in `promptBuf`. On Enter, save the
-    // buffer to Redis-backed history via /api/claude/history. Backspace
-    // pops, Ctrl+C clears, ESC + anything after is dropped (arrow keys and
-    // other TUI control sequences).
-    entry.promptBuf = '';
-    function captureKeystrokes(d) {
-      if (type !== 'claude') return;
-      let i = 0;
-      while (i < d.length) {
-        const code = d.charCodeAt(i);
-        if (code === 13 || code === 10) { // Enter
-          if (entry.promptBuf.trim().length >= 2) {
-            savePromptHistory(clientName, entry.promptBuf, 'keyboard');
-          }
-          entry.promptBuf = '';
-          i++;
-        } else if (code === 127 || code === 8) { // Backspace/DEL
-          entry.promptBuf = entry.promptBuf.slice(0, -1);
-          i++;
-        } else if (code === 3) {                  // Ctrl+C
-          entry.promptBuf = '';
-          i++;
-        } else if (code === 27) {                 // ESC — drop remainder of chunk
-          break;
-        } else if (code >= 32) {                  // printable
-          entry.promptBuf += d[i];
-          i++;
-        } else {
-          i++;
-        }
-      }
-      // Safety cap so we don't balloon memory if capture goes sideways
-      if (entry.promptBuf.length > 16384) entry.promptBuf = entry.promptBuf.slice(-16384);
-    }
-    term.onData(function(d) {
-      subscription.send({ input: d });
-      captureKeystrokes(d);
+    this.term.onData(data => {
+      // xterm also answers the questions it finds in old output, but nobody asks them now.
+      // Such answers begin with Esc. What the person types in the meantime is sent afterwards.
+      if (!this.replaying) this.sendTyped(data);
+      else if (!data.startsWith('\x1b')) this.typedAhead += data;
     });
-
-    // Wire Claude toolbar change handlers now that `subscription` exists.
-    if (claudeToolbarEl) {
-      const modelSel  = claudeToolbarEl.querySelector('[data-role=claude-model]');
-      const effortSel = claudeToolbarEl.querySelector('[data-role=claude-effort]');
-      function pushSlash(flag, value) {
-        if (!value || value === 'default') return;
-        if (!entry.live) return; // session not yet connected — spawn flags will cover it
-        subscription.send({ input: '/' + flag + ' ' + value + '\r' });
-      }
-      modelSel.addEventListener('change', function() {
-        setClaudeSetting(clientName, 'model', modelSel.value);
-        pushSlash('model', modelSel.value);
-        toast(clientName + ' · model → ' + modelSel.value, 'success');
-      });
-      effortSel.addEventListener('change', function() {
-        setClaudeSetting(clientName, 'effort', effortSel.value);
-        pushSlash('effort', effortSel.value);
-        toast(clientName + ' · effort → ' + effortSel.value, 'success');
-      });
-
-      // ---- Voice input (SpeechRecognition) ----
-      const micBtn    = claudeToolbarEl.querySelector('[data-role=claude-mic]');
-      const voiceBar  = claudeVoiceBarEl;
-      const voiceText = voiceBar.querySelector('.claude-voice-text');
-      const voiceSend = voiceBar.querySelector('[data-role=voice-send]');
-      const voiceCxl  = voiceBar.querySelector('[data-role=voice-cancel]');
-
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        micBtn.disabled = true;
-        micBtn.title = 'SpeechRecognition API not supported in this browser';
-        if (claudeMicFabEl) {
-          claudeMicFabEl.disabled = true;
-          claudeMicFabEl.title = 'SpeechRecognition API not supported in this browser';
-        }
-      }
-      let recognition = null;
-      let voiceFinal  = '';
-
-      function stopRecognition() {
-        if (recognition) { try { recognition.stop(); } catch(e) {} recognition = null; }
-        claudeToolbarEl.classList.remove('listening');
-        if (claudeMicFabEl) claudeMicFabEl.classList.remove('listening');
-      }
-      function closeVoice() {
-        stopRecognition();
-        voiceBar.classList.remove('open');
-        voiceText.value = '';
-        voiceFinal = '';
-      }
-      function startRecognition() {
-        if (!SR) { toast('Voice input not supported in this browser', 'error'); return; }
-        if (recognition) { stopRecognition(); return; }
-        voiceBar.classList.add('open');
-        voiceFinal = voiceText.value || '';
-        recognition = new SR();
-        recognition.lang = 'en-US';
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        recognition.onresult = function(e) {
-          let interim = '';
-          for (let r = e.resultIndex; r < e.results.length; r++) {
-            const res = e.results[r];
-            if (res.isFinal) voiceFinal += (voiceFinal ? ' ' : '') + res[0].transcript.trim();
-            else             interim += res[0].transcript;
-          }
-          voiceText.value = (voiceFinal + (interim ? ' ' + interim : '')).trim();
-        };
-        recognition.onerror = function(e) {
-          toast('Voice error: ' + e.error, 'error');
-          stopRecognition();
-        };
-        recognition.onend = function() {
-          claudeToolbarEl.classList.remove('listening');
-          recognition = null;
-        };
-        try {
-          recognition.start();
-          claudeToolbarEl.classList.add('listening');
-          if (claudeMicFabEl) claudeMicFabEl.classList.add('listening');
-          setTimeout(function() { voiceText.focus(); }, 80);
-        } catch (e) {
-          toast('Voice start failed: ' + e.message, 'error');
-          stopRecognition();
-        }
-      }
-      function sendVoice() {
-        const text = (voiceText.value || '').trim();
-        if (!text) { closeVoice(); return; }
-        subscription.send({ input: text + '\r' });
-        savePromptHistory(clientName, text, 'voice');
-        closeVoice();
-        toast('Sent: ' + text.slice(0, 60) + (text.length > 60 ? '…' : ''), 'success');
-      }
-
-      micBtn.addEventListener('click', startRecognition);
-      if (claudeMicFabEl) claudeMicFabEl.addEventListener('click', startRecognition);
-      voiceSend.addEventListener('click', sendVoice);
-      voiceCxl.addEventListener('click', closeVoice);
-      voiceText.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendVoice(); }
-        else if (e.key === 'Escape')          { e.preventDefault(); closeVoice(); }
-      });
-
-      // ---- History panel ----
-      const historyBtn   = claudeToolbarEl.querySelector('[data-role=claude-history]');
-      const historyPanel = claudeHistoryPanel;
-      const historyList  = historyPanel.querySelector('[data-role=history-list]');
-      const historyClose = historyPanel.querySelector('[data-role=history-close]');
-      const historyClear = historyPanel.querySelector('[data-role=history-clear]');
-
-      async function openHistory() {
-        historyPanel.classList.add('open');
-        historyList.innerHTML = '<div class="claude-history-empty">Loading…</div>';
-        try {
-          const res = await fetch('/api/claude/history?client=' + encodeURIComponent(clientName) + '&limit=100');
-          const data = await res.json();
-          renderHistoryList(data.entries || []);
-        } catch (e) {
-          historyList.innerHTML = '<div class="claude-history-empty">Error: ' + e.message + '</div>';
-        }
-      }
-      function renderHistoryList(entries) {
-        if (!entries.length) {
-          historyList.innerHTML = '<div class="claude-history-empty">No prompts yet.</div>';
-          return;
-        }
-        historyList.innerHTML = entries.map(function(e, idx) {
-          const firstLine = (e.text || '').split('\n')[0];
-          const rest      = (e.text || '').split('\n').slice(1).join(' ');
-          const preview   = firstLine + (rest ? ' …' : '');
-          const when      = formatHistoryWhen(e.at);
-          const src       = e.source ? ' <span class="history-src">· ' + e.source + '</span>' : '';
-          return '<div class="claude-history-item" data-idx="' + idx + '">' +
-                   '<div class="history-text">' + escapeHtml(preview) + '</div>' +
-                   '<div class="history-meta">' + when + src + '</div>' +
-                   '<div class="history-actions">' +
-                     '<button class="btn btn-sm" data-act="copy">Copy</button>' +
-                     '<button class="btn btn-sm btn-accent" data-act="send">Send</button>' +
-                   '</div>' +
-                 '</div>';
-        }).join('');
-        historyList.querySelectorAll('.claude-history-item').forEach(function(el) {
-          const idx = Number(el.dataset.idx);
-          const entryText = entries[idx].text || '';
-          el.querySelector('[data-act=copy]').addEventListener('click', function() {
-            navigator.clipboard.writeText(entryText).then(
-              function() { toast('Copied', 'success'); },
-              function() { toast('Copy failed', 'error'); }
-            );
-          });
-          el.querySelector('[data-act=send]').addEventListener('click', function() {
-            subscription.send({ input: entryText + '\r' });
-            savePromptHistory(clientName, entryText, 'replay');
-            historyPanel.classList.remove('open');
-            toast('Replayed prompt', 'success');
-          });
-        });
-      }
-      historyBtn.addEventListener('click', function() {
-        if (historyPanel.classList.contains('open')) historyPanel.classList.remove('open');
-        else openHistory();
-      });
-      historyClose.addEventListener('click', function() { historyPanel.classList.remove('open'); });
-      historyClear.addEventListener('click', async function() {
-        if (!confirm('Clear prompt history for ' + clientName + '?')) return;
-        await fetch('/api/claude/history?client=' + encodeURIComponent(clientName), { method: 'DELETE', headers: { 'X-CSRF-Token': CSRF_TOKEN } });
-        renderHistoryList([]);
-        toast('History cleared', 'success');
-      });
-    }
-
-    // ---- Image paste / drop -> upload -> inject @<path> into the PTY ----
-    async function uploadAndInsert(blob) {
-      const fd = new FormData();
-      const ext = (blob.type.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '');
-      fd.append('file', blob, 'pasted.' + ext);
-      try {
-        const res = await fetch('/api/clients/' + clientName + '/upload_paste', {
-          method: 'POST',
-          headers: { 'X-CSRF-Token': CSRF_TOKEN },
-          body: fd
-        });
-        const data = await res.json();
-        if (data.success) {
-          subscription.send({ input: '@' + data.path + ' ' });
-          toast('Pasted ' + data.filename, 'success');
-        } else {
-          toast('Upload failed: ' + (data.error || 'unknown'), 'error');
-        }
-      } catch (e) {
-        toast('Upload failed: ' + e.message, 'error');
-      }
-    }
-
-    bodyEl.addEventListener('paste', function(e) {
-      const items = (e.clipboardData && e.clipboardData.items) || [];
-      for (const item of items) {
-        if (item.kind === 'file' && item.type.startsWith('image/')) {
-          e.preventDefault();
-          e.stopPropagation();
-          uploadAndInsert(item.getAsFile());
-          return;
-        }
-      }
-      // No image — let xterm.js handle the paste normally (text)
-    }, true); // capture phase, before xterm's listener
-
-    bodyEl.addEventListener('dragover', function(e) {
-      if (e.dataTransfer && e.dataTransfer.types && e.dataTransfer.types.indexOf('Files') !== -1) {
-        e.preventDefault();
-      }
-    });
-    bodyEl.addEventListener('drop', function(e) {
-      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (file && file.type && file.type.startsWith('image/')) {
-        e.preventDefault();
-        uploadAndInsert(file);
-      }
-    });
-
-    const resizeObserver = new ResizeObserver(function() {
-      if (paneEl.style.display !== 'none') {
-        try { fitAddon.fit(); } catch(e) {}
-        subscription.send({ type: 'resize', cols: term.cols, rows: term.rows });
-      }
-    });
-    resizeObserver.observe(bodyEl);
-    entry.resizeObserver = resizeObserver;
-
-    renderTabs();
-    setTimeout(function() { try { fitAddon.fit(); } catch(e) {} term.focus(); }, 30);
-  }
-
-  function switchTo(clientName, type) {
-    Object.values(terminals).forEach(function(types) {
-      Object.values(types).forEach(function(e) { e.paneEl.style.display = 'none'; });
-    });
-    activeClient = clientName;
-    activeType   = type;
-    const entry = terminals[clientName][type];
-    entry.paneEl.style.display = 'flex';
-    renderTabs();
-    setTimeout(function() { entry.fitAddon.fit(); entry.term.focus(); }, 30);
-  }
-
-  function switchToClient(clientName) {
-    if (!terminals[clientName]) return;
-    const type = (activeClient === clientName && activeType && terminals[clientName][activeType])
-      ? activeType : Object.keys(terminals[clientName])[0];
-    switchTo(clientName, type);
-  }
-
-  function killSession(clientName, type) {
-    const entry = terminals[clientName] && terminals[clientName][type];
-    if (!entry || !entry.subscription) return;
-    entry.subscription.send({ type: 'kill' });
-  }
-
-  // Send a literal Ctrl+C (0x03) to the PTY. Useful when the browser main
-  // thread is too busy with output to register key events.
-  function interruptSession(clientName, type) {
-    const entry = terminals[clientName] && terminals[clientName][type];
-    if (!entry || !entry.subscription) return;
-    entry.subscription.send({ input: '\x03' });
-  }
-
-  // ---- Input queue ----
-  const QUEUE_IDLE_MS = 2000; // wait for 2s of no output before auto-advancing
-
-  function toggleQueue(clientName, type) {
-    const entry = terminals[clientName] && terminals[clientName][type];
-    if (!entry) return;
-    const open = entry.paneEl.classList.toggle('queue-open');
-    if (open) {
-      entry.queueEl.querySelector('.queue-textarea').focus();
-    }
-    // The pane width changed; resize the terminal to match.
-    setTimeout(function() {
-      try { entry.fitAddon.fit(); } catch(_) {}
-      if (entry.subscription) {
-        entry.subscription.send({ type: 'resize', cols: entry.term.cols, rows: entry.term.rows });
-      }
-    }, 0);
-  }
-
-  function getQueueLines(entry) {
-    return entry.queueEl.querySelector('.queue-textarea').value.split(/\r?\n/);
-  }
-
-  function updateQueueStatus(entry) {
-    const lines = getQueueLines(entry);
-    const total = lines.length;
-    const sent  = entry.queueCursor;
-    const statusEl = entry.queueEl.querySelector('.queue-status');
-    const runBtn   = entry.queueEl.querySelector('.queue-run-btn');
-
-    if (entry.queueAuto) runBtn.classList.add('queue-running');
-    else runBtn.classList.remove('queue-running');
-
-    if (sent >= total || lines.slice(sent).every(function(l) { return l.trim() === ''; })) {
-      statusEl.textContent = 'Done · ' + sent + ' sent';
-    } else {
-      const next = lines[sent] || '';
-      const preview = next.length > 32 ? next.slice(0, 32) + '…' : next;
-      const prefix  = entry.queueAuto ? '▶ ' : '';
-      statusEl.textContent = prefix + sent + '/' + total + ' sent · Next → ' + (preview || '(blank)');
-    }
-  }
-
-  function sendQueueNext(clientName, type) {
-    const entry = terminals[clientName] && terminals[clientName][type];
-    if (!entry || !entry.subscription) return;
-
-    const lines = getQueueLines(entry);
-    // Skip past blank lines
-    while (entry.queueCursor < lines.length && lines[entry.queueCursor].trim() === '') {
-      entry.queueCursor++;
-    }
-    if (entry.queueCursor >= lines.length) {
-      pauseQueue(clientName, type);
-      toast('Queue complete', 'success');
-      updateQueueStatus(entry);
-      return;
-    }
-
-    const line = lines[entry.queueCursor];
-    entry.subscription.send({ input: line + '\r' });
-    entry.queueCursor++;
-    entry.queueLastOutputAt = Date.now();
-    updateQueueStatus(entry);
-  }
-
-  function runQueueAll(clientName, type) {
-    const entry = terminals[clientName] && terminals[clientName][type];
-    if (!entry) return;
-    if (entry.queueAuto) { pauseQueue(clientName, type); return; }
-    entry.queueAuto = true;
-    sendQueueNext(clientName, type);
-
-    if (entry.queueAutoTimer) clearInterval(entry.queueAutoTimer);
-    entry.queueAutoTimer = setInterval(function() {
-      if (!entry.queueAuto) return;
-      const idle = Date.now() - entry.queueLastOutputAt;
-      if (idle < QUEUE_IDLE_MS) return;
-
-      const lines = getQueueLines(entry);
-      // Skip past blanks
-      while (entry.queueCursor < lines.length && lines[entry.queueCursor].trim() === '') {
-        entry.queueCursor++;
-      }
-      if (entry.queueCursor >= lines.length) {
-        pauseQueue(clientName, type);
-        toast('Queue complete', 'success');
-        updateQueueStatus(entry);
-        return;
-      }
-      sendQueueNext(clientName, type);
-    }, 400);
-    updateQueueStatus(entry);
-  }
-
-  function pauseQueue(clientName, type) {
-    const entry = terminals[clientName] && terminals[clientName][type];
-    if (!entry) return;
-    entry.queueAuto = false;
-    if (entry.queueAutoTimer) {
-      clearInterval(entry.queueAutoTimer);
-      entry.queueAutoTimer = null;
-    }
-    updateQueueStatus(entry);
-  }
-
-  function resetQueue(clientName, type) {
-    const entry = terminals[clientName] && terminals[clientName][type];
-    if (!entry) return;
-    pauseQueue(clientName, type);
-    entry.queueCursor = 0;
-    updateQueueStatus(entry);
-  }
-
-  function closeTypeTab(clientName, type) {
-    const entry = terminals[clientName] && terminals[clientName][type];
-    if (!entry) return;
-    entry.subscription.unsubscribe();
-    entry.resizeObserver.disconnect();
-    entry.term.dispose();
-    entry.paneEl.remove();
-    delete terminals[clientName][type];
-    if (Object.keys(terminals[clientName]).length === 0) {
-      delete terminals[clientName];
-      if (activeClient === clientName) activeClient = null;
-    }
-    const remaining = Object.keys(terminals);
-    if (remaining.length === 0) {
-      activeClient = null; activeType = null;
-      document.getElementById('terminalPanel').classList.remove('open');
-      document.getElementById('clientTabs').innerHTML = '';
-      document.getElementById('typeTabBar').innerHTML = '';
-      return;
-    }
-    const nextClient = (activeClient && terminals[activeClient]) ? activeClient : remaining[0];
-    const nextType   = Object.keys(terminals[nextClient])[0];
-    switchTo(nextClient, nextType);
-  }
-
-  function closeAllTerminals() {
-    Object.keys(terminals).forEach(function(c) {
-      Object.keys(terminals[c]).forEach(function(t) {
-        const e = terminals[c][t];
-        e.subscription && e.subscription.unsubscribe();
-        e.resizeObserver && e.resizeObserver.disconnect();
-        e.term.dispose();
-        e.paneEl.remove();
-      });
-    });
-    terminals = {}; activeClient = null; activeType = null;
-    document.getElementById('terminalPanel').classList.remove('open');
-    document.getElementById('clientTabs').innerHTML = '';
-    document.getElementById('typeTabBar').innerHTML = '';
-    saveOpenSessions();
-  }
-
-  // ---- Session persistence ----
-  function saveOpenSessions() {
-    const sessions = [];
-    Object.keys(terminals).forEach(function(c) {
-      Object.keys(terminals[c]).forEach(function(t) {
-        sessions.push({ client: c, type: t });
-      });
-    });
-    try { localStorage.setItem(SESSION_KEY, JSON.stringify(sessions)); } catch(e) {}
-  }
-
-  function restoreOpenSessions() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || '[]');
-      if (saved.length === 0) return;
-      // Slight delay to let the grid render first
-      setTimeout(function() {
-        saved.forEach(function(s) { openTerminal(s.client, s.type); });
-      }, 300);
-    } catch(e) {}
-  }
-
-  function renderTabs() {
-    const clientTabsEl = document.getElementById('clientTabs');
-    const typeTabBarEl = document.getElementById('typeTabBar');
-    clientTabsEl.innerHTML = Object.keys(terminals).map(function(c) {
-      return '<button class="client-tab' + (c === activeClient ? ' active' : '') +
-        '" onclick="switchToClient(\'' + c + '\')">' + c + '</button>';
-    }).join('');
-    if (activeClient && terminals[activeClient]) {
-      typeTabBarEl.innerHTML = Object.keys(terminals[activeClient]).map(function(t) {
-        const e = terminals[activeClient][t];
-        const dot = e.live
-          ? '<span class="session-dot live" title="Live session"></span>'
-          : '<span class="session-dot detached" title="Connecting..."></span>';
-        return '<div class="type-tab' + (t === activeType ? ' active' : '') + '">' +
-          '<button onclick="switchTo(\'' + activeClient + '\',\'' + t + '\')">' +
-            dot + '<span class="type-badge ' + t + '">' + t + '</span>' +
-          '</button>' +
-          '<button class="type-tab-kill" onclick="toggleQueue(\'' + activeClient + '\',\'' + t + '\')" title="Input queue">&#8801;</button>' +
-          '<button class="type-tab-kill" onclick="interruptSession(\'' + activeClient + '\',\'' + t + '\')" title="Send Ctrl+C (interrupt)">^C</button>' +
-          '<button class="type-tab-kill" onclick="killSession(\'' + activeClient + '\',\'' + t + '\')" title="Kill session">&#9632;</button>' +
-          '<button class="type-tab-close" onclick="closeTypeTab(\'' + activeClient + '\',\'' + t + '\')" title="Close tab">&times;</button>' +
-        '</div>';
-      }).join('');
-    } else {
-      typeTabBarEl.innerHTML = '';
-    }
-  }
-
-  // ---- Refresh ----
-  async function refreshClients() {
-    try {
-      const data = await fetchClients();
-      renderClients(data);
-    } catch(err) {
-      toast('Failed to fetch clients: ' + err.message, 'error');
-    }
-  }
-
-  function startAutoRefresh() {
-    if (refreshTimer) clearInterval(refreshTimer);
-    refreshTimer = setInterval(refreshClients, 8000);
-  }
-
-  // ---- Claude usage meters ----
-  let claudeUsageTimer = null;
-
-  function formatUsageReset(resetAt) {
-    if (!resetAt) return '—';
-    const now = Math.floor(Date.now() / 1000);
-    const diff = resetAt - now;
-    if (diff <= 0) return 'now';
-    // Under 24h: show relative. Otherwise: absolute weekday + time.
-    if (diff < 24 * 3600) {
-      const h = Math.floor(diff / 3600);
-      const m = Math.floor((diff % 3600) / 60);
-      if (h > 0) return `${h}h ${m}m`;
-      return `${m}m`;
-    }
-    const d = new Date(resetAt * 1000);
-    const wd = d.toLocaleDateString(undefined, { weekday: 'short' });
-    const tm = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-    return `${wd} ${tm}`;
-  }
-
-  function applyBucket(el, bucket) {
-    const fillEl    = el.querySelector('[data-role=fill]');
-    const pctEl     = el.querySelector('[data-role=percent]');
-    const resetEl   = el.querySelector('[data-role=reset]');
-    el.classList.remove('warn', 'danger', 'loading');
-    if (!bucket) {
-      fillEl.style.width = '0%';
-      pctEl.textContent  = '—';
-      resetEl.textContent = '—';
-      el.classList.add('loading');
-      return;
-    }
-    const pct = Math.max(0, Math.min(100, Math.round(bucket.percent)));
-    fillEl.style.width = pct + '%';
-    pctEl.textContent  = pct + '% used';
-    resetEl.textContent = 'resets ' + formatUsageReset(bucket.reset_at);
-    if (pct >= 80)      el.classList.add('danger');
-    else if (pct >= 60) el.classList.add('warn');
-  }
-
-  async function refreshClaudeUsage(force) {
-    const root = document.getElementById('claudeUsage');
-    if (!root) return;
-    try {
-      const url = force ? '/api/claude/usage?force=1' : '/api/claude/usage';
-      const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      if (data.error) {
-        root.classList.add('error');
-        root.title = 'Claude usage: ' + data.error;
-        root.querySelectorAll('.usage-meter').forEach(function(m) {
-          applyBucket(m, null);
-          m.querySelector('[data-role=percent]').textContent = 'err';
-        });
-        return;
-      }
-      root.classList.remove('error');
-      root.title = 'Click to refresh · fetched ' + new Date(data.fetched_at * 1000).toLocaleTimeString();
-      applyBucket(root.querySelector('[data-bucket=session]'),       data.session);
-      applyBucket(root.querySelector('[data-bucket=weekly_all]'),    data.weekly_all);
-      applyBucket(root.querySelector('[data-bucket=weekly_sonnet]'), data.weekly_sonnet);
-    } catch (err) {
-      root.classList.add('error');
-      root.title = 'Claude usage fetch failed: ' + err.message;
-    }
-  }
-
-  function startClaudeUsageAutoRefresh() {
-    if (claudeUsageTimer) clearInterval(claudeUsageTimer);
-    // Every 30s: keeps the countdown labels ticking. Backend caches for 60s,
-    // so ~half of these are free cache hits and ~half re-probe the API.
-    claudeUsageTimer = setInterval(refreshClaudeUsage, 30000);
-  }
-
-  document.addEventListener('click', function(e) {
-    const root = e.target.closest('#claudeUsage');
-    if (root) refreshClaudeUsage(true);
-  });
-
-  // ---- Drag-and-drop card reordering ----
-  const dragState = { client: null, targetClient: null, before: false };
-
-  function clearDropMarkers() {
-    document.querySelectorAll('.card.drop-before, .card.drop-after').forEach(function(c) {
-      c.classList.remove('drop-before', 'drop-after');
-    });
-  }
-
-  function setupDragAndDrop() {
-    const grid = document.getElementById('grid');
-
-    grid.addEventListener('dragstart', function(e) {
-      const card = e.target.closest('.card');
-      if (!card) return;
-      dragState.client = card.dataset.client;
-      dragState.targetClient = null;
-      card.classList.add('dragging');
-      e.dataTransfer.effectAllowed = 'move';
-      try { e.dataTransfer.setData('text/plain', dragState.client); } catch(_) {}
-    });
-
-    grid.addEventListener('dragend', function() {
-      const dragging = grid.querySelector('.card.dragging');
-      if (dragging) dragging.classList.remove('dragging');
-      clearDropMarkers();
-      dragState.client = null;
-      dragState.targetClient = null;
-    });
-
-    grid.addEventListener('dragenter', function(e) {
-      if (e.target.closest('.card')) e.preventDefault();
-    });
-
-    grid.addEventListener('dragover', function(e) {
-      e.preventDefault(); // required to allow drop
-      e.dataTransfer.dropEffect = 'move';
-      const card = e.target.closest('.card');
-      if (!card || card.dataset.client === dragState.client) return;
-
-      const rect = card.getBoundingClientRect();
-      const before = (e.clientX - rect.left) < rect.width / 2;
-
-      if (dragState.targetClient !== card.dataset.client || dragState.before !== before) {
-        clearDropMarkers();
-        card.classList.add(before ? 'drop-before' : 'drop-after');
-        dragState.targetClient = card.dataset.client;
-        dragState.before = before;
-      }
-    });
-
-    grid.addEventListener('drop', function(e) {
+    this.term.attachCustomKeyEventHandler(e => {
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 0 }[e.key];
+      if (!e.ctrlKey || !e.shiftKey || step === undefined) return true;
       e.preventDefault();
-      if (!dragState.client || !dragState.targetClient) return;
-      if (dragState.client === dragState.targetClient) return;
+      if (e.type === 'keydown') step ? showNeighbour(step) : $('#termTabs .is-active .term-pick').focus();
+      return false;
+    });
+    this.setupQueue();
+    this.setupImages(body);
+    if (this.type === 'claude') this.setupClaude();
+    this.part('note-retry').addEventListener('click', () => this.state === 'ended' ? this.restart() : this.connect(this.wasLive));
+    this.part('note-close').addEventListener('click', () => closeTab(this));
+    this.fit();
+    this.observer = new ResizeObserver(() => this.fit());
+    this.observer.observe(body);
+    this.connect(resume);
+  }
 
-      const currentOrder = Array.from(grid.querySelectorAll('.card')).map(function(c) {
-        return c.dataset.client;
+  // With `resume` the server only goes on with a session it still has. It starts no new one.
+  connect(resume = false) {
+    clearTimeout(this.retryTimer);
+    this.identifier = JSON.stringify({
+      channel: 'TerminalChannel', client: this.app, type: this.type, cols: this.term.cols, rows: this.term.rows,
+      ...(resume && { resume }), ...(this.type === 'claude' && claudeSettings(this.app))
+    });
+    const old = this.socket, socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/cable`);
+    this.socket = socket;
+    old?.close();
+    socket.onopen = () => socket.send(JSON.stringify({ command: 'subscribe', identifier: this.identifier }));
+    socket.onmessage = event => {
+      const { type, message } = JSON.parse(event.data);
+      if (message && type !== 'ping') this.receive(message);
+      if (type === 'reject_subscription') this.ended();
+      if (type !== 'confirm_subscription' || this.state === 'ended') return;
+      this.retries = 0;
+      this.wasLive = true;
+      this.setState('live');
+      this.sentSize = null; // another window may have resized it
+      this.fit();
+    };
+    socket.onclose = () => {
+      if (socket !== this.socket) return; // closed on purpose
+      this.runQueue(false);
+      this.setState('lost');
+      this.retries = (this.retries || 0) + 1;
+      this.retryTimer = setTimeout(() => this.connect(this.wasLive), Math.min(500 * 2 ** this.retries, 15000));
+    };
+  }
+
+  receive({ output, replay, error, exited }) {
+    if (replay !== undefined) {
+      this.replaying = true;
+      this.term.reset();
+      this.term.write(replay, () => {
+        this.replaying = false;
+        if (this.typedAhead) this.sendTyped(this.typedAhead);
+        this.typedAhead = '';
       });
-      const fromIdx = currentOrder.indexOf(dragState.client);
-      if (fromIdx < 0) return;
-      currentOrder.splice(fromIdx, 1);
+    }
+    if (output) this.term.write(output);
+    if (error) this.term.write(`\r\n\x1b[31m${error}\x1b[0m\r\n`);
+    this.lastOutput = Date.now();
+    if (exited) this.ended();
+  }
 
-      let toIdx = currentOrder.indexOf(dragState.targetClient);
-      if (toIdx < 0) return;
-      if (!dragState.before) toIdx += 1;
+  sendTyped(data) {
+    this.send({ input: data });
+    if (this.type === 'claude') this.remember(data);
+  }
 
-      currentOrder.splice(toIdx, 0, dragState.client);
-      // Only the active tab's cards are in the DOM — keep the other tab's saved order.
-      const hidden = getCardOrder().filter(function(n) { return currentOrder.indexOf(n) < 0; });
-      saveCardOrder(currentOrder.concat(hidden));
-      renderClients(clients);
+  send(data) {
+    if (this.socket?.readyState !== WebSocket.OPEN) return;
+    this.socket.send(JSON.stringify({ command: 'message', identifier: this.identifier, data: JSON.stringify(data) }));
+  }
+
+  setState(state) {
+    if (this.closing || this.state === state && state !== 'ended') return;
+    this.state = state;
+    this.part('note').hidden = state !== 'lost' && state !== 'ended';
+    this.part('note-text').textContent = state === 'ended' ? 'This session has ended.' : 'The connection to the dashboard server was lost. Trying again.';
+    this.part('note-retry').textContent = state === 'ended' ? 'Start again' : 'Try now';
+    this.renderQueue();
+    renderTerminals();
+    renderCards();
+    saveTabs();
+  }
+
+  ended() {
+    this.hangUp();
+    if (this.closing) return this.dispose();
+    this.runQueue(false);
+    this.setState('ended');
+    refresh(); // the card shows which sessions run
+  }
+
+  restart() {
+    this.term.reset();
+    this.wasLive = false;
+    this.setState('connecting');
+    this.connect();
+    this.term.focus();
+  }
+
+  hangUp() {
+    clearTimeout(this.retryTimer);
+    const socket = this.socket;
+    this.socket = null;
+    socket?.close();
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.hangUp();
+    this.runQueue(false);
+    this.recognition?.abort();
+    this.observer.disconnect();
+    this.term.dispose();
+    this.pane.remove();
+  }
+
+  fit() {
+    if (this !== activeTab || !this.term) return;
+    this.fitAddon.fit();
+    if (!this.scrolledUp) this.term.scrollToBottom();
+    this.settledHeight = this.viewport.clientHeight;
+    const { cols, rows } = this.term;
+    if (this.sentSize === `${cols}x${rows}`) return;
+    this.sentSize = `${cols}x${rows}`;
+    this.send({ type: 'resize', cols, rows });
+  }
+
+  // ---- Queue: commands that go out one after the other
+
+  setupQueue() {
+    const text = this.part('queue-text');
+    text.value = store.get(QUEUE_KEY, {})[this.app]?.[this.type] || '';
+    this.sentLines = 0;
+    text.addEventListener('input', () => {
+      const all = store.get(QUEUE_KEY, {});
+      all[this.app] = { ...all[this.app], [this.type]: text.value };
+      store.set(QUEUE_KEY, all);
+      this.renderQueue();
+    });
+    this.part('queue-run').addEventListener('click', () => this.runQueue(!this.queueTimer));
+    this.part('queue-next').addEventListener('click', () => this.sendNext());
+    this.part('queue-close').addEventListener('click', () => this.toggleQueue());
+    this.part('queue-reset').addEventListener('click', () => {
+      this.runQueue(false);
+      this.sentLines = 0;
+      this.renderQueue();
+    });
+    this.renderQueue();
+  }
+
+  toggleQueue() {
+    const open = this.pane.classList.toggle('queue-open');
+    renderTerminals();
+    if (open) this.part('queue-text').focus();
+    else this.term.focus();
+  }
+
+  queueLines() { return this.part('queue-text').value.split('\n'); }
+  nextLine() { return this.queueLines().findIndex((line, i) => i >= this.sentLines && line.trim()); }
+
+  sendNext() {
+    const next = this.nextLine();
+    if (next < 0) return;
+    this.send({ input: `${this.queueLines()[next]}\r` });
+    this.sentLines = next + 1;
+    this.lastOutput = Date.now();
+    this.renderQueue();
+  }
+
+  runQueue(on) {
+    clearInterval(this.queueTimer);
+    this.queueTimer = null;
+    if (on) {
+      this.sendNext();
+      this.queueTimer = setInterval(() => {
+        if (Date.now() - this.lastOutput < QUIET_MS) return;
+        if (this.nextLine() >= 0) return this.sendNext();
+        this.runQueue(false);
+        toast(`${this.label}: the queue is done.`, { type: 'success' });
+      }, 400);
+    }
+    this.renderQueue();
+  }
+
+  renderQueue() {
+    const lines = this.queueLines(), next = this.nextLine(), filled = list => list.filter(line => line.trim()).length;
+    const total = filled(lines), sent = filled(lines.slice(0, this.sentLines));
+    this.part('queue-status').textContent = !total ? 'No commands yet.' :
+      next < 0 ? `All ${plural(total, 'command')} sent.` : `${sent} of ${total} sent. Next: ${lines[next].trim()}`;
+    setHtml(this.part('queue-run'), this.queueTimer ? html`${icon('pause')}Pause` : html`${icon('play')}Run all`);
+    this.part('queue-run').disabled = !this.queueTimer && (next < 0 || this.state !== 'live');
+    this.part('queue-next').disabled = next < 0 || this.state !== 'live';
+    this.part('queue-reset').disabled = !this.sentLines;
+  }
+
+  // ---- Images: pasted or dropped, saved on the server, and handed over as @path
+
+  setupImages(body) {
+    const upload = async file => {
+      const form = new FormData();
+      form.append('file', file, `pasted.${file.type.split('/')[1].replace(/[^a-z0-9]/gi, '')}`);
+      try {
+        const result = await api(`/api/clients/${this.app}/upload_paste`, { method: 'POST', body: form });
+        if (!result.success) throw new Error(result.error);
+        this.send({ input: `@${result.path} ` });
+        toast('Image added.', { type: 'success' });
+      } catch (error) {
+        toast(`Couldn't add the image. ${error.message}`, { type: 'error' });
+      }
+    };
+    const imageIn = files => [...files || []].find(file => file.type.startsWith('image/'));
+    // Before xterm sees it. Text goes to xterm as usual.
+    body.addEventListener('paste', e => {
+      const image = imageIn(e.clipboardData?.files);
+      if (!image) return;
+      e.preventDefault();
+      e.stopPropagation();
+      upload(image);
+    }, true);
+    body.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+    body.addEventListener('drop', e => {
+      if (!e.dataTransfer.files.length) return;
+      e.preventDefault(); // otherwise the browser leaves the page to show the file
+      const image = imageIn(e.dataTransfer.files);
+      if (image) upload(image);
+      else toast('Only images can be dropped here.');
     });
   }
 
-  // ---- Init ----
-  setupDragAndDrop();
-  refreshClients().then(function() {
-    startAutoRefresh();
-    restoreOpenSessions();
-  });
-  refreshClaudeUsage();
-  startClaudeUsageAutoRefresh();
-  mgrRefresh();
+  // ---- Claude: model, effort, voice and earlier prompts
 
-  document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-      if (!document.getElementById('mgrOverlay').classList.contains('hidden')) { closeMgr(); return; }
-      if (Object.keys(terminals).length > 0) closeAllTerminals();
+  setupClaude() {
+    for (const flag of ['model', 'effort']) {
+      const select = this.part(flag);
+      select.value = claudeSettings(this.app)[flag];
+      if (select.selectedIndex < 0) select.value = 'default';
+      select.addEventListener('change', () => {
+        const all = store.get(CLAUDE_KEY, {}), choice = select.selectedOptions[0].text;
+        all[this.app] = { ...claudeSettings(this.app), [flag]: select.value };
+        store.set(CLAUDE_KEY, all);
+        if (this.state === 'live' && select.value !== 'default') {
+          this.send({ input: `/${flag} ${select.value}\r` });
+          toast(`${this.label}: ${flag} set to ${choice}.`, { type: 'success' });
+        } else toast(`The next Claude session for ${this.appLabel} uses: ${flag} ${choice}.`);
+      });
     }
-  });
+    this.setupVoice();
+    this.setupHistory();
+  }
 
-  // ================================================================
-  // Claude Code Manager
-  // ================================================================
+  // Collects what is typed until Enter, for "Earlier prompts".
+  remember(data) {
+    const pasted = /^\x1b\[200~([^]*)\x1b\[201~$/.exec(data);
+    if (pasted) {
+      this.typed = (this.typed || '') + pasted[1];
+      return;
+    }
+    let typed = this.typed || '';
+    for (const char of data) {
+      if (char === '\r' || char === '\n') {
+        if (typed.trim().length >= 2) this.savePrompt(typed, 'keyboard');
+        typed = '';
+      } else if (char === '\x7f' || char === '\b') typed = typed.slice(0, -1);
+      else if (char === '\x03') typed = '';
+      else if (char === '\x1b') break; // arrow keys and the like
+      else if (char >= ' ') typed += char;
+    }
+    this.typed = typed.slice(-16384);
+  }
 
-  var MGR_STATE    = { skills: [], plugins: [], mcps: [] };
-  var MGR_SUGGEST  = null;
-  var MGR_CUR_TAB  = 'skills';
-  var MGR_TRENDING_TAB = 'skills';
+  savePrompt(text, source) {
+    const form = new FormData();
+    form.append('client', this.app);
+    form.append('text', text);
+    form.append('source', source);
+    api('/api/claude/history', { method: 'POST', body: form }).catch(() => {}); // the prompt itself was sent
+  }
 
-  var MGR_TRENDING = {
-    skills: [
-      { name: 'stripe-billing',   desc: 'Stripe subscriptions, webhooks, billing' },
-      { name: 'rails-security',   desc: 'Brakeman, bundler-audit, OWASP fixes' },
-      { name: 'kamal-deploy',     desc: 'Deploy, rollback, tail logs via Kamal' },
-      { name: 'rails-hotwire',    desc: 'Turbo, Stimulus, Hotwire Native' },
-      { name: 'chrome-extension', desc: 'Manifest V3, content scripts, service workers' },
-      { name: 'rag-embeddings',   desc: 'pgvector, semantic search, embeddings' },
-      { name: 'ai-prompts',       desc: 'Tune AI prompts for cost & accuracy' },
-      { name: 'android-dev',      desc: 'Kotlin, Hotwire Native Android' },
-      { name: 'fix-errors',       desc: 'Pull logs, identify issues, auto-fix' },
-      { name: 'build-deploy',     desc: 'Build extensions & deploy Rails to prod' }
-    ],
-    plugins: [
-      { id: 'claude-mem@thedotmack',               desc: 'Persistent cross-session memory' },
-      { id: 'ui-ux-pro-max@ui-ux-pro-max-skill',   desc: 'Design intelligence, 161 palettes' },
-      { id: 'frontend-design@claude-code-plugins',  desc: 'Production-grade frontend components' },
-      { id: 'ruby-lsp@claude-plugins-official',    desc: 'Ruby language server integration' },
-      { id: 'voicemode@mbailey',                   desc: 'Voice input/output for Claude Code' }
-    ],
-    mcps: [
-      { name: 'filesystem',   config: { type:'stdio', command:'npx', args:['-y','@modelcontextprotocol/server-filesystem','/home'] }, desc: 'Read/write local files' },
-      { name: 'github',       config: { type:'stdio', command:'npx', args:['-y','@modelcontextprotocol/server-github'] },            desc: 'GitHub API — PRs, issues, repos' },
-      { name: 'postgres',     config: { type:'stdio', command:'npx', args:['-y','@modelcontextprotocol/server-postgres','postgresql://localhost/mydb'] }, desc: 'Query PostgreSQL databases' },
-      { name: 'brave-search', config: { type:'stdio', command:'npx', args:['-y','@modelcontextprotocol/server-brave-search'] },      desc: 'Web search via Brave API' },
-      { name: 'puppeteer',    config: { type:'stdio', command:'npx', args:['-y','@modelcontextprotocol/server-puppeteer'] },         desc: 'Browser automation & scraping' },
-      { name: 'slack',        config: { type:'stdio', command:'npx', args:['-y','@modelcontextprotocol/server-slack'] },             desc: 'Slack messages' },
-      { name: 'redis',        config: { type:'stdio', command:'npx', args:['-y','@modelcontextprotocol/server-redis','redis://localhost'] }, desc: 'Redis key-value store' },
-      { name: 'sqlite',       config: { type:'stdio', command:'npx', args:['-y','@modelcontextprotocol/server-sqlite','./db.sqlite'] }, desc: 'SQLite database queries' }
-    ]
+  sendPrompt(text, source) {
+    this.send({ input: `${text}\r` });
+    this.savePrompt(text, source);
+    this.term.focus();
+  }
+
+  setupVoice() {
+    const bar = this.part('voice'), text = this.part('voice-text'), buttons = [this.part('mic'), this.part('mic-fab')];
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) {
+      for (const button of buttons) {
+        button.disabled = true;
+        button.title = "This browser can't turn speech into text";
+      }
+      return;
+    }
+    const listening = on => {
+      this.pane.classList.toggle('is-listening', on);
+      this.part('voice-state').textContent = on ? 'Listening' : 'Paused';
+      for (const button of buttons) button.setAttribute('aria-pressed', on);
+    };
+    const stop = () => {
+      this.recognition?.stop();
+      this.recognition = null;
+      listening(false);
+    };
+    const close = () => {
+      stop();
+      bar.classList.remove('is-open');
+      text.value = '';
+      this.term.focus();
+    };
+    const start = () => {
+      if (this.recognition) return stop();
+      let heard = text.value.trim();
+      const recognition = this.recognition = new Recognition();
+      Object.assign(recognition, { lang: 'en-US', continuous: true, interimResults: true });
+      recognition.onresult = e => {
+        let guess = '';
+        for (const result of [...e.results].slice(e.resultIndex)) {
+          if (result.isFinal) heard = `${heard} ${result[0].transcript.trim()}`.trim();
+          else guess += result[0].transcript;
+        }
+        text.value = `${heard} ${guess}`.trim();
+      };
+      recognition.onerror = e => {
+        if (e.error === 'no-speech' || e.error === 'aborted') return;
+        toast(e.error === 'not-allowed' ? 'The browser blocks the microphone for this page. Allow it next to the address.' : `Voice input stopped (${e.error}).`, { type: 'error' });
+      };
+      recognition.onend = () => { if (this.recognition === recognition) stop(); };
+      recognition.start();
+      listening(true);
+      bar.classList.add('is-open');
+      text.focus();
+    };
+    const send = () => {
+      const said = text.value.trim();
+      close();
+      if (said) this.sendPrompt(said, 'voice');
+    };
+    for (const button of buttons) button.addEventListener('click', start);
+    this.part('voice-send').addEventListener('click', send);
+    this.part('voice-cancel').addEventListener('click', close);
+    text.addEventListener('keydown', e => {
+      if (e.key === 'Escape') close();
+      if (e.key !== 'Enter' || e.shiftKey) return;
+      e.preventDefault();
+      send();
+    });
+  }
+
+  setupHistory() {
+    const panel = this.part('history-panel'), list = this.part('history-list'), button = this.part('history');
+    const url = `/api/claude/history?client=${encodeURIComponent(this.app)}`;
+    let entries = [];
+    const request = async options => {
+      const { entries: found = [], error } = await api(`${url}&limit=100`, options);
+      if (error) throw new Error(error);
+      return found;
+    };
+    const show = open => {
+      panel.classList.toggle('is-open', open);
+      button.setAttribute('aria-expanded', open);
+      if (!open) this.term.focus();
+    };
+    const draw = () => {
+      this.part('history-clear').hidden = !entries.length;
+      setHtml(list, entries.length ? html`${entries.map((entry, i) => html`<li>
+        <div><p title="${entry.text}">${entry.text.replace(/\s+/g, ' ')}</p><small>${ago(entry.at)}${{ voice: ', by voice', replay: ', sent again' }[entry.source]}</small></div>
+        <button type="button" class="btn btn-quiet" data-copy="${i}">Copy</button>
+        <button type="button" class="btn" data-send="${i}">Send again</button></li>`)}` :
+        html`<li class="empty">Nothing yet. What you type to Claude here shows up in this list.</li>`);
+    };
+    button.addEventListener('click', async () => {
+      if (panel.classList.contains('is-open')) return show(false);
+      show(true);
+      this.part('history-clear').hidden = true;
+      setHtml(list, html`<li class="empty">Loading</li>`);
+      try {
+        entries = await request();
+        draw();
+      } catch (error) {
+        setHtml(list, html`<li class="empty">${error.message}</li>`);
+      }
+    });
+    panel.addEventListener('keydown', e => { if (e.key === 'Escape') show(false); });
+    this.part('history-close').addEventListener('click', () => show(false));
+    this.part('history-clear').addEventListener('click', async () => {
+      if (!await ask({ title: 'Delete all earlier prompts?', text: `The list for ${this.appLabel} will be empty. Claude's own conversations stay.`, yes: 'Delete all' })) return;
+      try {
+        entries = await request({ method: 'DELETE' });
+        draw();
+      } catch (error) {
+        toast(`Couldn't delete the earlier prompts. ${error.message}`, { type: 'error' });
+      }
+    });
+    list.addEventListener('click', async e => {
+      const { copy: copied, send } = e.target.closest('button')?.dataset || {};
+      if (send) {
+        show(false);
+        this.sendPrompt(entries[send].text, 'replay');
+      } else if (copied) e.target.textContent = await copy(entries[copied].text) ? 'Copied' : "Couldn't copy";
+    });
+  }
+}
+
+function openTerminal(name, type, { resume = false, focus = true } = {}) {
+  const key = `${name}__${type}`;
+  let tab = terminals.get(key);
+  if (tab) {
+    showTab(tab, focus);
+    if (tab.state === 'ended') tab.restart();
+    return;
+  }
+  if (!window.Terminal) return toast("The terminal didn't load. It comes from cdn.jsdelivr.net: check the internet connection and reload the page.", { type: 'error' });
+  tab = new TerminalTab(appNamed(name), type);
+  terminals.set(key, tab);
+  showTab(tab, false);
+  tab.start(resume);
+  if (focus) showTab(tab);
+}
+
+function showTab(tab, focus = true) {
+  activeTab = tab;
+  $('#terminals').hidden = !tab;
+  $('#main').classList.toggle('has-terminals', Boolean(tab));
+  for (const other of terminals.values()) other.pane.classList.toggle('is-active', other === tab);
+  renderTerminals();
+  renderCards();
+  saveTabs();
+  tab?.fit();
+  $('#termTabs .is-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (!tab || !focus) return;
+  $('#terminals').scrollIntoView({ block: 'nearest' }); // on small screens it is below the cards
+  tab.term.focus();
+}
+
+function showNeighbour(step) {
+  const tabs = [...terminals.values()];
+  showTab(tabs.at((tabs.indexOf(activeTab) + step) % tabs.length));
+}
+
+function closeTab(tab, { end = tab.type === 'logs', quiet = false } = {}) {
+  const at = [...terminals.keys()].indexOf(tab.key), live = tab.state === 'live';
+  terminals.delete(tab.key);
+  tab.pane.classList.remove('is-active');
+  if (end && live) {
+    // The answer to `kill` closes the connection. Closing it right away could overtake it.
+    tab.closing = true;
+    tab.send({ type: 'kill' });
+    setTimeout(() => tab.dispose(), 3000);
+    setTimeout(refresh, 300);
+  } else tab.dispose();
+  if (tab === activeTab) {
+    const rest = [...terminals.values()];
+    showTab(rest[Math.min(at, rest.length - 1)] || null, !quiet);
+    if (!activeTab && !quiet) $('#grid').focus();
+  } else showTab(activeTab, false);
+  if (live && !end && !quiet) toast(`${tab.label} keeps running. Open it again to go on or to end it.`);
+}
+
+async function endSession(tab) {
+  if (await ask({ title: `End ${tab.label}?`, text: 'The program in this terminal stops, and what it showed is gone.', yes: 'End session' })) closeTab(tab, { end: true });
+}
+
+function closeAll() {
+  const running = [...terminals.values()].filter(tab => tab.state === 'live' && tab.type !== 'logs').map(tab => tab.label);
+  [...terminals.values()].forEach(tab => closeTab(tab, { quiet: true }));
+  $('#grid').focus();
+  if (running.length) toast(`${listOf(running)} ${running.length === 1 ? 'keeps' : 'keep'} running.`);
+}
+
+function renderTerminals() {
+  setHtml($('#termTabs'), html`${[...terminals.values()].map(tab => html`
+    <div class="term-tab ${tab === activeTab && 'is-active'}" ${tab.accent && html`style="--tab-accent:${tab.accent}"`}>
+      <button type="button" class="term-pick" data-key="${tab.key}" data-show="${tab.key}" ${tab === activeTab && html`aria-current="true"`} title="${tab.label}: ${STATE_WORDS[tab.state]}">
+        <i class="term-lamp" data-state="${tab.state}"></i>${tab.appLabel} <em>${tab.typeLabel}</em><span class="sr-only">, ${STATE_WORDS[tab.state]}</span></button>
+      <button type="button" class="term-close" data-key="close-${tab.key}" data-close="${tab.key}" aria-label="Close ${tab.label}" title="Close">${icon('close')}</button>
+    </div>`)}`);
+  if (!activeTab) return;
+  $('#termTools').hidden = activeTab.type === 'logs';
+  $('[data-tool="queue"]').setAttribute('aria-pressed', activeTab.pane.classList.contains('queue-open'));
+  $('[data-tool="interrupt"]').disabled = $('[data-tool="end"]').disabled = activeTab.state !== 'live';
+}
+
+function setFull(full) {
+  store.set(FULL_KEY, full);
+  $('#main').classList.toggle('cards-hidden', full);
+  const button = $('[data-tool="expand"]');
+  button.title = full ? 'Show the apps again' : 'Hide the apps, for a larger terminal';
+  button.setAttribute('aria-label', button.title);
+  setHtml(button, icon(full ? 'shrink' : 'expand'));
+}
+
+function saveTabs() {
+  store.set(OPEN_KEY, [...terminals.values()].filter(tab => tab.state !== 'ended')
+    .map(tab => ({ client: tab.app, type: tab.type, ...(tab === activeTab && { active: true }) })));
+}
+
+let restored = false;
+function restoreTerminals() {
+  if (restored) return;
+  restored = true;
+  const saved = store.get(OPEN_KEY, []), gone = [];
+  let active = null;
+  for (const { client, type, active: wasActive } of saved) {
+    const app = appNamed(client), tool = TOOLS.find(other => other.key === type);
+    if (!app || !tool) continue;
+    if (type === 'logs' ? !blocked(app, tool) : app.sessions.includes(type)) {
+      openTerminal(client, type, { resume: type !== 'logs', focus: false });
+      if (wasActive) active = activeTab;
+    } else gone.push(`${labelOf(app)} ${tool.label}`);
+  }
+  if (active) showTab(active, false);
+  if (!gone.length) return;
+  saveTabs();
+  toast(`${listOf(gone)} ended while this page was closed.`);
+}
+
+$('#termTabs').addEventListener('click', e => {
+  const { show, close } = e.target.closest('button')?.dataset || {};
+  if (show) showTab(terminals.get(show));
+  if (close) closeTab(terminals.get(close));
+});
+$('#termTabs').addEventListener('auxclick', e => {
+  const key = e.button === 1 && e.target.closest('.term-tab')?.querySelector('[data-close]').dataset.close;
+  if (key) closeTab(terminals.get(key));
+});
+$('.term-bar').addEventListener('click', e => {
+  const tool = e.target.closest('[data-tool]')?.dataset.tool;
+  if (tool === 'queue') activeTab.toggleQueue();
+  if (tool === 'interrupt') {
+    activeTab.send({ input: '\x03' });
+    activeTab.term.focus();
+  }
+  if (tool === 'end') endSession(activeTab);
+  if (tool === 'expand') {
+    setFull(!$('#main').classList.contains('cards-hidden'));
+    activeTab.term.focus();
+  }
+  if (tool === 'close-all') closeAll();
+});
+
+// ---------------------------------------------------------------- Claude usage
+
+let usage = null;
+
+const clock = time => new Date(time * 1000).toLocaleString(undefined, {
+  hour: 'numeric', minute: '2-digit', ...(time - Date.now() / 1000 > 86400 && { weekday: 'short' }) });
+function ago(time) {
+  const minutes = Math.round((Date.now() / 1000 - time) / 60);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${plural(minutes, 'minute')} ago`;
+  if (minutes < 1440) return `${plural(Math.round(minutes / 60), 'hour')} ago`;
+  return new Date(time * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+async function loadUsage() {
+  try { usage = await api('/api/claude/usage'); } catch { return; } // the bar already says that the server is gone
+  const meter = (name, limit) => html`<span class="meter" data-level="${limit?.percent >= 80 ? 'high' : limit?.percent >= 60 && 'warn'}" style="--used:${limit?.percent ?? 0}%">
+    <span>${name}</span><span class="resets">${limit && `resets ${clock(limit.reset_at)}`}</span><b>${limit ? `${limit.percent}%` : '–'}</b><i></i></span>`;
+  setHtml($('#usage'), usage.error ? html`${usage.error === 'not_set_up' ? 'Connect Claude usage' : 'No Claude usage'}` :
+    html`<span class="sr-only">Claude usage: </span>${meter('Session', usage.session)}${meter('Week', usage.week)}`);
+  $('#usage').hidden = false;
+}
+
+function usagePanel() {
+  if (usage.error === 'not_set_up') {
+    const line = `echo "$input" | ${usage.script}`;
+    return html`<h2 id="usageTitle">Connect Claude usage</h2>
+      <p>Claude Code gives these numbers only to its status line. Add this line to your status line script, after it has read its input into <code>input</code>:</p>
+      <pre>${line}</pre>
+      <div class="panel-actions"><button type="button" class="btn" data-copy="${line}">${icon('copy')}Copy</button></div>
+      <p>The numbers show up here after Claude's next answer.</p>`;
+  }
+  if (usage.error) return html`<h2 id="usageTitle">No Claude usage</h2><p>The saved numbers can't be read. They are saved again with Claude's next answer.</p>`;
+  const row = (name, limit) => html`<dt>${name}</dt><dd>${limit ? `${limit.percent}% used, resets ${clock(limit.reset_at)}` : 'New since the last answer'}</dd>`;
+  return html`<h2 id="usageTitle">Claude usage</h2><dl>${row('Session', usage.session)}${row('Week', usage.week)}</dl>
+    <p>As of the last answer in Claude Code, ${ago(usage.saved_at)}.</p>`;
+}
+$('#usage').addEventListener('click', e => {
+  e.preventDefault();
+  togglePanel($('#usagePanel'), e.currentTarget, usagePanel());
+});
+$('#usagePanel').addEventListener('click', async e => {
+  const button = e.target.closest('[data-copy]');
+  if (button) button.lastChild.textContent = await copy(button.dataset.copy) ? 'Copied' : "Couldn't copy";
+});
+
+// ---------------------------------------------------------------- Claude setup
+
+let setup = null, setupTab = 'skills';
+const SETUP_HINT = 'Changes apply to new Claude sessions.';
+const SETUP = {
+  skills: { tab: 'Skills', none: 'No skills yet.', remove: 'Delete', path: 'skills/remove',
+    about: skill => skill.description ?? "This folder has no SKILL.md, so Claude doesn't load it.",
+    warning: 'This deletes its folder in ~/.claude/skills for good.' },
+  plugins: { tab: 'Plugins', none: 'No plugins yet.', remove: 'Remove', path: 'plugins/remove',
+    about: plugin => plugin.enabled ? null : 'Turned off', warning: 'You can install it again later.' },
+  mcps: { tab: 'MCP servers', none: 'No MCP servers yet.', remove: 'Remove', path: 'mcp/remove',
+    about: ({ config }) => config.url || [config.command, ...config.args || []].join(' '),
+    warning: 'Its settings, including any keys, are deleted from ~/.claude.json.' }
+};
+
+function renderSetup() {
+  const tabs = $('#setupTabs'), kind = SETUP[setupTab];
+  for (const tab of tabs.children) tab.textContent = `${SETUP[tab.dataset.tab].tab}${setup ? ` (${setup[tab.dataset.tab].length})` : ''}`;
+  selectTab(tabs, $(`[data-tab="${setupTab}"]`, tabs));
+  $('#setupList').setAttribute('aria-labelledby', `setup-${setupTab}`);
+  for (const form of document.querySelectorAll('.setup-foot form')) form.hidden = form.dataset.tab !== setupTab;
+  const synced = setupTab === 'skills' && setup?.synced_skills;
+  setHtml($('#setupList'), !setup ? html`<p class="empty">Loading</p>` : html`${!setup[setupTab].length && html`<p class="empty">${kind.none}</p>`}
+    <ul class="rows">${setup[setupTab].map(item => {
+      const name = item.id || item.name, about = kind.about(item);
+      return html`<li><div><b>${name}</b>${about && html`<p title="${about}">${about}</p>`}</div>
+        ${setupTab === 'plugins' && html`<button type="button" class="switch" role="switch" aria-checked="${String(item.enabled)}" aria-label="${name}" data-key="switch-${name}" data-switch="${name}"></button>`}
+        <button type="button" class="btn btn-quiet" data-key="remove-${name}" data-remove="${name}">${kind.remove}<span class="sr-only"> ${name}</span></button></li>`;
+    })}</ul>
+    ${synced > 0 && html`<p class="rows-note">Claude also has ${plural(synced, 'skill')} from claude.ai. Turn them on or off there.</p>`}`);
+}
+
+function setupNote(text, type) {
+  $('#setupNote').dataset.type = type || '';
+  setHtml($('#setupNote'), html`${type === 'busy' ? html`<i class="spinner"></i>` : type && icon(type === 'error' ? 'alert' : 'ok')}<span>${text}</span>`);
+}
+
+async function loadSetup() {
+  try { setup = await api('/api/manager/state'); } catch (error) { setupNote(error.message, 'error'); }
+  renderSetup();
+}
+
+async function changeSetup(path, body, doing) {
+  if ($('#setupNote').dataset.type === 'busy') return false;
+  setupNote(doing, 'busy');
+  let result;
+  try { result = await api(`/api/manager/${path}`, { method: 'POST', body }); } catch (error) { result = { error: error.message }; }
+  await loadSetup();
+  setupNote(result.ok ? `${result.message} This applies to new Claude sessions.` : result.error, result.ok ? 'success' : 'error');
+  return result.ok;
+}
+
+// `npx -y "my server" --path='/a b'` -> ["npx", "-y", "my server", "--path=/a b"]
+const words = text => (text.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) || []).map(word => word.replace(/"([^"]*)"|'([^']*)'/g, '$1$2'));
+
+$('#setupButton').addEventListener('click', () => {
+  setupNote(SETUP_HINT);
+  renderSetup();
+  $('#setup').showModal();
+  loadSetup();
+});
+setupTabs($('#setupTabs'), tab => {
+  setupTab = tab.dataset.tab;
+  $('#setupList').scrollTop = 0;
+  if ($('#setupNote').dataset.type !== 'busy') setupNote(SETUP_HINT);
+  renderSetup();
+});
+$('#setupList').addEventListener('click', async e => {
+  const { switch: toggled, remove } = e.target.closest('button')?.dataset || {}, kind = SETUP[setupTab];
+  if (toggled) {
+    const enabled = !setup.plugins.find(plugin => plugin.id === toggled).enabled;
+    changeSetup('plugins/toggle', { id: toggled, enabled }, `Turning ${enabled ? 'on' : 'off'} ${toggled}`);
+  }
+  if (remove && await ask({ title: `${kind.remove} ${remove}?`, text: kind.warning, yes: kind.remove })) {
+    changeSetup(kind.path, { [setupTab === 'plugins' ? 'id' : 'name']: remove }, `Removing ${remove}`);
+  }
+});
+$('.setup-foot').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target, data = Object.fromEntries(new FormData(form));
+  let body = data;
+  if (setupTab === 'mcps') {
+    const [command, ...args] = words(data.where);
+    body = { name: data.name, config: data.type === 'stdio' ? { type: 'stdio', command, args } : { type: data.type, url: data.where.trim() } };
+  }
+  if (await changeSetup(form.dataset.path, body, `Installing ${data.repo || data.id || data.name}`)) form.reset();
+});
+{
+  const form = $('.setup-foot [data-tab="mcps"]'), { type, where } = form.elements;
+  const label = () => {
+    const local = type.value === 'stdio';
+    $('[data-role="where"]', form).textContent = local ? 'Command' : 'Address';
+    where.placeholder = local ? 'npx -y @playwright/mcp@latest' : 'https://example.com/mcp';
   };
+  type.addEventListener('change', label);
+  form.addEventListener('reset', () => setTimeout(label));
+  label();
+}
 
-  function mgrApi(method, path, body) {
-    var opts = { method: method, headers: { 'X-CSRF-Token': CSRF_TOKEN } };
-    if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
-    return fetch(path, opts).then(function(r) { return r.json(); });
-  }
+// ---------------------------------------------------------------- Start
 
-  function mgrRefresh() {
-    return mgrApi('GET', '/api/manager/state').then(function(s) {
-      MGR_STATE = s;
-      document.getElementById('mgrSkillCount').textContent  = s.skills.length;
-      document.getElementById('mgrPluginCount').textContent = s.plugins.length;
-      document.getElementById('mgrMcpCount').textContent    = s.mcps.length;
-      mgrRenderCurrentTab();
-    }).catch(function() {});
-  }
-
-  // ---- Open / close ----
-  function openMgr(tab) {
-    document.getElementById('mgrOverlay').classList.remove('hidden');
-    switchMgrTab(tab || MGR_CUR_TAB);
-  }
-  function closeMgr() {
-    document.getElementById('mgrOverlay').classList.add('hidden');
-  }
-  function openMgrTrending() {
-    showMgrPanel('Trending');
-    document.querySelectorAll('.mgr-tab[data-tab]').forEach(function(t) { t.classList.remove('active'); });
-    switchTrendingTab('skills');
-  }
-  function openMgrSuggest() {
-    showMgrPanel('Suggest');
-    document.querySelectorAll('.mgr-tab[data-tab]').forEach(function(t) { t.classList.remove('active'); });
-    if (!MGR_SUGGEST) {
-      mgrApi('GET', '/api/manager/suggestions').then(function(data) {
-        MGR_SUGGEST = data;
-        mgrRenderSuggestions(data);
-      });
-    } else {
-      mgrRenderSuggestions(MGR_SUGGEST);
-    }
-  }
-
-  // ---- Tab switching ----
-  function showMgrPanel(name) {
-    ['Skills','Plugins','Mcp','Trending','Suggest'].forEach(function(n) {
-      var el = document.getElementById('mgrPanel' + n);
-      if (el) el.classList.toggle('hidden', n !== name);
-    });
-  }
-  function switchMgrTab(tab, el) {
-    MGR_CUR_TAB = tab || MGR_CUR_TAB;
-    if (el) {
-      document.querySelectorAll('.mgr-tab[data-tab]').forEach(function(t) { t.classList.remove('active'); });
-      el.classList.add('active');
-    } else {
-      document.querySelectorAll('.mgr-tab[data-tab]').forEach(function(t) {
-        t.classList.toggle('active', t.dataset.tab === MGR_CUR_TAB);
-      });
-    }
-    var panelName = MGR_CUR_TAB.charAt(0).toUpperCase() + MGR_CUR_TAB.slice(1);
-    showMgrPanel(panelName);
-    mgrRenderCurrentTab();
-  }
-
-  function mgrRenderCurrentTab() {
-    var tab = MGR_CUR_TAB;
-    if (tab === 'skills')  mgrRenderSkills(MGR_STATE.skills);
-    if (tab === 'plugins') mgrRenderPlugins(MGR_STATE.plugins);
-    if (tab === 'mcp')     mgrRenderMcps(MGR_STATE.mcps);
-  }
-
-  // ---- Render helpers ----
-  function mgrEmpty(msg) {
-    return '<div class="mgr-empty"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' + escapeHtml(msg) + '</div>';
-  }
-
-  function mgrRenderSkills(skills) {
-    var el = document.getElementById('mgrSkillsList');
-    if (!skills.length) { el.innerHTML = mgrEmpty('No skills installed'); return; }
-    el.innerHTML = skills.map(function(s) {
-      return '<div class="mgr-item">' +
-        '<div class="mgr-dot"></div>' +
-        '<div class="mgr-item-body">' +
-          '<div class="mgr-name">' + escapeHtml(s.name) + '</div>' +
-          (s.description ? '<div class="mgr-desc">' + escapeHtml(s.description) + '</div>' : '') +
-        '</div>' +
-        '<div class="mgr-actions">' +
-          '<button class="mgr-ibtn" title="Remove" onclick="mgrRemoveSkill(\'' + escapeHtml(s.name) + '\')">&#x2715;</button>' +
-        '</div></div>';
-    }).join('');
-  }
-
-  function mgrRenderPlugins(plugins) {
-    var el = document.getElementById('mgrPluginsList');
-    if (!plugins.length) { el.innerHTML = mgrEmpty('No plugins enabled'); return; }
-    el.innerHTML = plugins.map(function(p) {
-      return '<div class="mgr-item">' +
-        '<div class="mgr-dot ' + (p.enabled ? '' : 'off') + '"></div>' +
-        '<div class="mgr-item-body">' +
-          '<div class="mgr-name">' + escapeHtml(p.id) + '</div>' +
-          '<div class="mgr-desc">' + (p.enabled ? 'enabled' : 'disabled') + '</div>' +
-        '</div>' +
-        '<div class="mgr-actions">' +
-          '<button class="mgr-ibtn tog" title="' + (p.enabled ? 'Disable' : 'Enable') + '"' +
-            ' onclick="mgrTogglePlugin(\'' + escapeHtml(p.id) + '\',' + !p.enabled + ')">' +
-            (p.enabled ? '&#x25CB;' : '&#x25CF;') +
-          '</button>' +
-          '<button class="mgr-ibtn" title="Remove" onclick="mgrRemovePlugin(\'' + escapeHtml(p.id) + '\')">&#x2715;</button>' +
-        '</div></div>';
-    }).join('');
-  }
-
-  function mgrRenderMcps(mcps) {
-    var el = document.getElementById('mgrMcpList');
-    if (!mcps.length) { el.innerHTML = mgrEmpty('No MCP servers configured'); return; }
-    el.innerHTML = mcps.map(function(m) {
-      var c = m.config || {};
-      var detail = c.type === 'stdio'
-        ? [c.command].concat(c.args || []).filter(Boolean).join(' ')
-        : (c.url || '');
-      return '<div class="mgr-item">' +
-        '<div class="mgr-dot" style="background:var(--green)"></div>' +
-        '<div class="mgr-item-body">' +
-          '<div class="mgr-name">' + escapeHtml(m.name) + '</div>' +
-          '<div class="mgr-desc">' + escapeHtml((c.type||'stdio') + ' · ' + detail.slice(0,55)) + '</div>' +
-        '</div>' +
-        '<div class="mgr-actions">' +
-          '<button class="mgr-ibtn" title="Remove" onclick="mgrRemoveMcp(\'' + escapeHtml(m.name) + '\')">&#x2715;</button>' +
-        '</div></div>';
-    }).join('');
-  }
-
-  // ---- Skills actions ----
-  function mgrInstallSkill(repo) {
-    repo = repo || document.getElementById('mgrSkillRepo').value.trim();
-    if (!repo) return;
-    showToast('Installing ' + repo + '…', 'info');
-    mgrApi('POST', '/api/manager/skills/install', { repo: repo }).then(function(r) {
-      if (r.ok) { showToast('Installed ' + r.name, 'success'); document.getElementById('mgrSkillRepo').value = ''; mgrRefresh(); }
-      else showToast(r.error, 'error');
-    });
-  }
-  function mgrRemoveSkill(name) {
-    if (!confirm('Remove skill "' + name + '"?')) return;
-    mgrApi('POST', '/api/manager/skills/remove', { name: name }).then(function(r) {
-      if (r.ok) { showToast('Removed ' + name, 'success'); mgrRefresh(); }
-      else showToast(r.error, 'error');
-    });
-  }
-
-  // ---- Plugin actions ----
-  function mgrAddPlugin(id) {
-    id = id || document.getElementById('mgrPluginId').value.trim();
-    if (!id) return;
-    mgrApi('POST', '/api/manager/plugins/add', { id: id }).then(function(r) {
-      if (r.ok) { showToast('Enabled ' + id, 'success'); document.getElementById('mgrPluginId').value = ''; mgrRefresh(); }
-      else showToast(r.error, 'error');
-    });
-  }
-  function mgrTogglePlugin(id, enabled) {
-    mgrApi('POST', '/api/manager/plugins/toggle', { id: id, enabled: enabled }).then(function(r) {
-      if (r.ok) { showToast((enabled ? 'Enabled ' : 'Disabled ') + id, 'success'); mgrRefresh(); }
-      else showToast(r.error, 'error');
-    });
-  }
-  function mgrRemovePlugin(id) {
-    if (!confirm('Remove plugin "' + id + '"?')) return;
-    mgrApi('POST', '/api/manager/plugins/remove', { id: id }).then(function(r) {
-      if (r.ok) { showToast('Removed ' + id, 'success'); mgrRefresh(); }
-      else showToast(r.error, 'error');
-    });
-  }
-
-  // ---- MCP actions ----
-  function mgrToggleMcpType() {
-    var t = document.getElementById('mgrMcpType').value;
-    document.getElementById('mgrMcpStdio').style.display   = t === 'stdio' ? '' : 'none';
-    document.getElementById('mgrMcpUrlWrap').style.display = t !== 'stdio' ? '' : 'none';
-  }
-  function mgrAddMcp(name, config) {
-    if (!name) {
-      name = document.getElementById('mgrMcpName').value.trim();
-      var type = document.getElementById('mgrMcpType').value;
-      if (!name) { showToast('Name is required', 'error'); return; }
-      if (type === 'stdio') {
-        var cmd  = document.getElementById('mgrMcpCmd').value.trim();
-        if (!cmd) { showToast('Command is required', 'error'); return; }
-        var args = document.getElementById('mgrMcpArgs').value.trim();
-        config = { type: type, command: cmd, args: args ? args.split(',').map(function(a) { return a.trim(); }).filter(Boolean) : [] };
-      } else {
-        var url = document.getElementById('mgrMcpUrl').value.trim();
-        if (!url) { showToast('URL is required', 'error'); return; }
-        config = { type: type, url: url };
-      }
-    }
-    mgrApi('POST', '/api/manager/mcp/add', { name: name, config: config }).then(function(r) {
-      if (r.ok) {
-        showToast('Added MCP "' + name + '"', 'success');
-        ['mgrMcpName','mgrMcpCmd','mgrMcpArgs','mgrMcpUrl'].forEach(function(id) {
-          var el = document.getElementById(id); if (el) el.value = '';
-        });
-        mgrRefresh();
-      } else showToast(r.error, 'error');
-    });
-  }
-  function mgrRemoveMcp(name) {
-    if (!confirm('Remove MCP server "' + name + '"?')) return;
-    mgrApi('POST', '/api/manager/mcp/remove', { name: name }).then(function(r) {
-      if (r.ok) { showToast('Removed "' + name + '"', 'success'); mgrRefresh(); }
-      else showToast(r.error, 'error');
-    });
-  }
-
-  // ---- Trending ----
-  function switchTrendingTab(tab, el) {
-    MGR_TRENDING_TAB = tab;
-    var panel = document.getElementById('mgrPanelTrending');
-    if (el) {
-      panel.querySelectorAll('.mgr-tab').forEach(function(t) { t.classList.remove('active'); });
-      el.classList.add('active');
-    }
-    var installedSkills  = new Set(MGR_STATE.skills.map(function(s)  { return s.name; }));
-    var installedPlugins = new Set(MGR_STATE.plugins.map(function(p) { return p.id; }));
-    var installedMcps    = new Set(MGR_STATE.mcps.map(function(m)    { return m.name; }));
-    var list = document.getElementById('mgrTrendingList');
-
-    if (tab === 'skills') {
-      list.innerHTML = MGR_TRENDING.skills.map(function(s) {
-        var inst = installedSkills.has(s.name);
-        return '<div class="mgr-t-item">' +
-          '<div class="mgr-dot"></div>' +
-          '<div class="mgr-t-body"><div class="mgr-name">' + escapeHtml(s.name) + '</div><div class="mgr-desc">' + escapeHtml(s.desc) + '</div></div>' +
-          (inst ? '<span class="mgr-t-installed">&#x2713; installed</span>'
-                : '<button class="mgr-quick" onclick="mgrInstallSkill(\'' + escapeHtml(s.name) + '\');this.disabled=true;this.textContent=\'…\'">Install</button>') +
-          '</div>';
-      }).join('');
-    } else if (tab === 'plugins') {
-      list.innerHTML = MGR_TRENDING.plugins.map(function(p) {
-        var inst = installedPlugins.has(p.id);
-        return '<div class="mgr-t-item">' +
-          '<div class="mgr-dot" style="background:var(--accent)"></div>' +
-          '<div class="mgr-t-body"><div class="mgr-name">' + escapeHtml(p.id) + '</div><div class="mgr-desc">' + escapeHtml(p.desc) + '</div></div>' +
-          (inst ? '<span class="mgr-t-installed">&#x2713; enabled</span>'
-                : '<button class="mgr-quick" onclick="mgrAddPlugin(\'' + escapeHtml(p.id) + '\');this.disabled=true;this.textContent=\'…\'">Enable</button>') +
-          '</div>';
-      }).join('');
-    } else {
-      list.innerHTML = MGR_TRENDING.mcps.map(function(m) {
-        var inst = installedMcps.has(m.name);
-        var cfg  = JSON.stringify(m.config).replace(/'/g, "\\'");
-        return '<div class="mgr-t-item">' +
-          '<div class="mgr-dot" style="background:var(--green)"></div>' +
-          '<div class="mgr-t-body"><div class="mgr-name">' + escapeHtml(m.name) + '</div><div class="mgr-desc">' + escapeHtml(m.desc) + '</div></div>' +
-          (inst ? '<span class="mgr-t-installed">&#x2713; added</span>'
-                : '<button class="mgr-quick" onclick="mgrAddMcp(\'' + escapeHtml(m.name) + '\',' + cfg.replace(/"/g,"'") + ');this.disabled=true;this.textContent=\'…\'">Add</button>') +
-          '</div>';
-      }).join('');
-    }
-  }
-
-  // ---- Suggestions ----
-  function mgrRenderSuggestions(data) {
-    var el = document.getElementById('mgrSuggestList');
-    var total = data.skill_suggestions.length + data.mcp_suggestions.length;
-    var html = '<div class="mgr-sug-intro">Analyzed <b>' + data.prompt_count.toLocaleString() +
-      '</b> prompts. Found <b>' + total + '</b> recommendation' + (total !== 1 ? 's' : '') + ' based on your work.</div>';
-
-    if (data.top_projects && data.top_projects.length) {
-      html += '<div style="margin-bottom:12px"><div class="mgr-form-label" style="margin-bottom:5px">Most active projects</div><div>';
-      data.top_projects.forEach(function(p) {
-        var short = p.path.split('/').slice(-2).join('/');
-        html += '<span class="mgr-proj-chip"><b>' + p.count + '</b> ' + escapeHtml(short) + '</span>';
-      });
-      html += '</div></div>';
-    }
-
-    if (!total) {
-      html += '<div class="mgr-empty"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="1.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>All relevant tools already installed!</div>';
-    } else {
-      if (data.skill_suggestions.length) {
-        html += '<div class="mgr-form-label" style="margin-bottom:5px">Recommended skills</div>';
-        data.skill_suggestions.forEach(function(s) {
-          html += '<div class="mgr-sug-item">' +
-            '<div class="mgr-sug-icon">&#x26A1;</div>' +
-            '<div class="mgr-sug-body">' +
-              '<div class="mgr-sug-name">' + escapeHtml(s.name) + '</div>' +
-              '<div class="mgr-sug-reason">' + escapeHtml(s.reason) + '</div>' +
-              '<div class="mgr-sug-btns">' +
-                '<button class="btn btn-sm btn-accent" onclick="mgrInstallSkill(\'' + escapeHtml(s.name) + '\');this.disabled=true;this.textContent=\'Installing…\'">Install</button>' +
-                '<button class="btn btn-sm" onclick="this.closest(\'.mgr-sug-item\').remove()">Skip</button>' +
-              '</div>' +
-            '</div></div>';
-        });
-      }
-      if (data.mcp_suggestions.length) {
-        html += '<div class="mgr-form-label" style="margin-bottom:5px;margin-top:10px">Recommended MCP servers</div>';
-        data.mcp_suggestions.forEach(function(m) {
-          var trendMcp = MGR_TRENDING.mcps.find(function(t) { return t.name === m.name; });
-          var onclk = trendMcp
-            ? 'mgrAddMcp(\'' + escapeHtml(m.name) + '\',' + JSON.stringify(trendMcp.config).replace(/"/g,"'") + ');this.disabled=true;this.textContent=\'Adding…\''
-            : 'openMgr(\'mcp\')';
-          html += '<div class="mgr-sug-item">' +
-            '<div class="mgr-sug-icon mcp">&#x25A3;</div>' +
-            '<div class="mgr-sug-body">' +
-              '<div class="mgr-sug-name">' + escapeHtml(m.name) + '</div>' +
-              '<div class="mgr-sug-reason">' + escapeHtml(m.reason) + '</div>' +
-              '<div class="mgr-sug-btns">' +
-                '<button class="btn btn-sm btn-accent" onclick="' + onclk + '">Add</button>' +
-                '<button class="btn btn-sm" onclick="this.closest(\'.mgr-sug-item\').remove()">Skip</button>' +
-              '</div>' +
-            '</div></div>';
-        });
-      }
-    }
-    el.innerHTML = html;
-  }
+setFull(store.get(FULL_KEY, false));
+renderBar();
+refresh();
+loadUsage();
+setInterval(() => { if (!document.hidden) loadUsage(); }, 60000);
 </script>
