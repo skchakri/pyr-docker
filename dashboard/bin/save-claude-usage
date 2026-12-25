@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Keeps the plan usage that Claude Code gives to its status line, for the meters on the
+# dashboard. Call it from your status line script, right after `input=$(cat)`:
+#
+#   echo "$input" | /path/to/dashboard/bin/save-claude-usage
+#
+# Prints nothing and never fails, so it can't break the status line.
+file="$(dirname "$(readlink -f "$0")")/../tmp/claude_usage.json"
+usage=$(jq -c 'select(.rate_limits) | {rate_limits, saved_at: (now | floor)}' 2>/dev/null)
+[ -n "$usage" ] && printf '%s\n' "$usage" 2>/dev/null >"$file.$$" && mv "$file.$$" "$file" 2>/dev/null
+exit 0

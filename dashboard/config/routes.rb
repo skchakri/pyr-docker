@@ -17,7 +17,6 @@ Rails.application.routes.draw do
     end
 
     get    "manager/state"           => "manager#state"
-    get    "manager/suggestions"     => "manager#suggestions"
     post   "manager/skills/install"  => "manager#skills_install"
     post   "manager/skills/remove"   => "manager#skills_remove"
     post   "manager/plugins/add"     => "manager#plugins_add"

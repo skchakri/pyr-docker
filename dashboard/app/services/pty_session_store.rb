@@ -9,13 +9,26 @@ class PtySessionStore
       @mutex.synchronize { @sessions[key] }
     end
 
-    def create(key, reader:, writer:, pid:, read_thread:)
+    # reaper: the Process.detach thread. It ends with the program and cleans up after it.
+    def create(key, reader:, writer:, pid:, read_thread:, reaper:)
+      # Writing waits when the program doesn't read, so it gets a thread and a queue.
+      input = Queue.new
+      Thread.new do
+        while (data = input.pop)
+          writer.write(data)
+        end
+      rescue Errno::EIO, IOError
+        nil # the program has ended
+      end
+
       @mutex.synchronize do
         @sessions[key] = {
           reader:      reader,
           writer:      writer,
           pid:         pid,
           read_thread: read_thread,
+          reaper:      reaper,
+          input:       input,
           buffer:      +"",
           created_at:  Time.now
         }
@@ -23,7 +36,7 @@ class PtySessionStore
     end
 
     def delete(key)
-      @mutex.synchronize { @sessions.delete(key) }
+      @mutex.synchronize { @sessions.delete(key) }&.tap { |session| session[:input].close }
     end
 
     def exists?(key)
@@ -45,9 +58,9 @@ class PtySessionStore
     end
 
     def write(key, data)
-      @mutex.synchronize { @sessions.dig(key, :writer) }&.write(data)
-    rescue Errno::EIO, IOError
-      nil
+      @mutex.synchronize { @sessions.dig(key, :input) }&.push(data)
+    rescue ClosedQueueError
+      nil # ended a moment ago
     end
 
     def resize(key, cols, rows)
@@ -65,8 +78,10 @@ class PtySessionStore
       nil
     end
 
-    def all_keys
-      @mutex.synchronize { @sessions.keys.dup }
+    # { "avon" => ["console", "logs"] }: which terminals are running, with or without an open tab.
+    def types_by_client
+      keys = @mutex.synchronize { @sessions.keys }
+      keys.map { |key| key.split("__", 2) }.group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
     end
 
     def cleanup_dead

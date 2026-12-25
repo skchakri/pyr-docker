@@ -36,6 +36,11 @@ module Dashboard
     # config.time_zone = "Central Time (US & Canada)"
     # config.eager_load_paths << Rails.root.join("extras")
 
+    # One worker for all Action Cable messages. Several handle them at the same time, and
+    # then letters typed quickly reach a terminal in the wrong order. Nothing in
+    # TerminalChannel may wait, because every terminal shares this worker.
+    config.action_cable.worker_pool_size = 1
+
     # Don't generate system test files.
     config.generators.system_tests = nil
   end

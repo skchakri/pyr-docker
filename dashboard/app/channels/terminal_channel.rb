@@ -3,8 +3,9 @@ require "pty"
 class TerminalChannel < ApplicationCable::Channel
   # Whitelists for Claude CLI flag values — anything not listed is dropped
   # before we interpolate into a shell command.
-  CLAUDE_MODELS  = %w[default sonnet opus haiku claude-sonnet-4-6 claude-opus-4-6 claude-haiku-4-5].freeze
-  CLAUDE_EFFORTS = %w[low medium high max].freeze
+  # The model names are Claude Code's aliases, which always mean the newest version.
+  CLAUDE_MODELS  = %w[fable opus sonnet haiku].freeze
+  CLAUDE_EFFORTS = %w[low medium high xhigh max].freeze
 
   def subscribed
     @client      = params[:client]
@@ -21,10 +22,12 @@ class TerminalChannel < ApplicationCable::Channel
     stream_from @stream_id
 
     if PtySessionStore.exists?(@session_key)
-      # Reattach — replay buffered output then signal live
-      buf = PtySessionStore.buffer(@session_key)
-      transmit({ output: buf }) unless buf.empty?
-      transmit({ output: "\r\n\e[90m[Reattached to running session]\e[0m\r\n", reattached: true })
+      # Reattach: replay what the terminal showed so far
+      transmit({ replay: PtySessionStore.buffer(@session_key) })
+    elsif params[:resume]
+      # The page had a session here, but it ended while the page was away. Say so
+      # instead of starting a new one: that would wipe the old output from the screen.
+      transmit({ exited: true })
     else
       spawn_session
     end
@@ -84,7 +87,7 @@ class TerminalChannel < ApplicationCable::Channel
   def claude_flags
     parts = []
     model = params[:model].to_s
-    if CLAUDE_MODELS.include?(model) && model != "default"
+    if CLAUDE_MODELS.include?(model)
       parts << "--model #{Shellwords.escape(model)}"
     end
     effort = params[:effort].to_s
@@ -94,16 +97,34 @@ class TerminalChannel < ApplicationCable::Channel
     parts.empty? ? "" : " #{parts.join(' ')}"
   end
 
+  # Apps on the host each have their own Ruby, named in .ruby-version.
+  def with_app_ruby(host_path, command)
+    "cd #{Shellwords.escape(host_path)} && ~/.rvm/bin/rvm in . do #{command}"
+  end
+
   def kill_session
-    session = PtySessionStore.get(@session_key)
+    session = PtySessionStore.delete(@session_key)
     return unless session
-    ActionCable.server.broadcast(@stream_id, { output: "\r\n\e[31m[Session killed]\e[0m\r\n", exited: true })
-    session[:read_thread]&.kill
-    Process.kill("TERM", session[:pid]) rescue nil
-    Process.wait(session[:pid]) rescue nil
-    session[:reader]&.close rescue nil
-    session[:writer]&.close rescue nil
-    PtySessionStore.delete(@session_key)
+
+    ActionCable.server.broadcast(@stream_id, { exited: true })
+    # In its own thread: this can take seconds, and all terminals share one worker.
+    Thread.new { stop_program(session) }
+  end
+
+  # Ctrl+C and Ctrl+D first, as a person would do it: inside a container the program would
+  # go on if only its `docker exec` ended. Then HUP, as when a terminal window closes
+  # (shells ignore TERM), and KILL if that doesn't help either.
+  def stop_program(session)
+    session[:read_thread].kill
+    session[:writer].write_nonblock("\x03\x04") rescue nil
+    session[:reaper].join(2)
+    [ session[:reader], session[:writer] ].each { |io| io.close rescue nil }
+    %w[HUP KILL].each do |signal|
+      Process.kill(signal, session[:pid]) if session[:reaper].alive?
+      session[:reaper].join(3)
+    rescue Errno::ESRCH
+      nil
+    end
   end
 
   def spawn_session
@@ -117,7 +138,7 @@ class TerminalChannel < ApplicationCable::Channel
     cmd = case @type
     when "console"
       uses_docker ? "docker exec -it #{Shellwords.escape(container)} bundle exec rails console"
-                  : "cd #{Shellwords.escape(host_path)} && bundle exec rails console"
+                  : with_app_ruby(host_path, "bundle exec rails console")
     when "bash"
       uses_docker ? "docker exec -it #{Shellwords.escape(container)} bash"
                   : "cd #{Shellwords.escape(host_path)} && PS1='#{@client} \\w\\$ ' exec bash"
@@ -130,22 +151,21 @@ class TerminalChannel < ApplicationCable::Channel
       if uses_docker
         "cd #{Shellwords.escape(compose_dir)} && docker compose logs -f --tail=100 #{Shellwords.escape(compose_svc)}"
       else
-        log_file = File.join(host_path, "log", "development.log")
-        "tail -f #{Shellwords.escape(log_file)}"
+        "tail -n 100 -F #{Shellwords.escape(DockerService.log_file(@client))}"
       end
     when "worker"
       uses_docker ? "docker exec -it #{Shellwords.escape(container)} bundle exec rake resque:work"
-                  : "cd #{Shellwords.escape(host_path)} && bundle exec rake resque:work"
+                  : with_app_ruby(host_path, "bundle exec rake resque:work")
     when "scheduler"
       uses_docker ? "docker exec -it #{Shellwords.escape(container)} bundle exec rake resque:scheduler"
-                  : "cd #{Shellwords.escape(host_path)} && bundle exec rake resque:scheduler"
+                  : with_app_ruby(host_path, "bundle exec rake resque:scheduler")
     else
       transmit({ error: "Unknown terminal type: #{@type}" })
       reject
       return
     end
 
-    reader, writer, pid = PTY.spawn(cmd)
+    reader, writer, pid = PTY.spawn(ShellEnvironment.for_programs, cmd)
 
     # Rate-limit PTY -> WebSocket broadcasts: at most one frame every 20ms
     # (50 fps). High-volume output (claude streaming, big tool dumps) is
@@ -190,22 +210,23 @@ class TerminalChannel < ApplicationCable::Channel
           PtySessionStore.append_buffer(@session_key, final)
           ActionCable.server.broadcast(@stream_id, { output: final })
         end
-        ActionCable.server.broadcast(@stream_id, { output: "\r\n\e[90m[Process exited]\e[0m\r\n", exited: true })
         PtySessionStore.delete(@session_key)
+        ActionCable.server.broadcast(@stream_id, { exited: true })
         break
       rescue => e
-        ActionCable.server.broadcast(@stream_id, { output: "\r\n\e[31m[Error: #{e.message}]\e[0m\r\n", exited: true })
         PtySessionStore.delete(@session_key)
+        ActionCable.server.broadcast(@stream_id, { error: e.message, exited: true })
         break
       end
     end
 
-    PtySessionStore.create(@session_key, reader: reader, writer: writer, pid: pid, read_thread: read_thread)
+    PtySessionStore.create(@session_key, reader: reader, writer: writer, pid: pid, read_thread: read_thread,
+                           reaper: Process.detach(pid))
 
     cols = (params[:cols] || 120).to_i
     rows = (params[:rows] || 30).to_i
     PtySessionStore.resize(@session_key, cols, rows)
   rescue => e
-    transmit({ error: "Failed to spawn terminal: #{e.message}" })
+    transmit({ error: "The terminal didn't start: #{e.message}", exited: true })
   end
 end

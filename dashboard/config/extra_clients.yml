@@ -21,6 +21,16 @@ dashboard:
   type: process
   start_cmd: "PORT=3000 bin/rails server -b 0.0.0.0 -p 3000 > log/dashboard.log 2>&1"
 
+dashboard_app:
+  name: dashboard_app
+  # Product catalogue and social posts. Not this dashboard: that one is `dashboard`.
+  port: "3030"
+  host_path: /home/kalyan/platform/skchakri/dashboard_app
+  database: dashboard_app
+  type: process
+  access_url: "http://acme.localhost:3030/"
+  # env -i: the dashboard's own Ruby settings (GEM_HOME/BUNDLE_*) must not leak into the app.
+  start_cmd: "env -i HOME=\"$HOME\" PATH=/usr/local/bin:/usr/bin:/bin TERM=xterm bash -lc '~/.rvm/bin/rvm 3.2.2 do bin/rails server -p 3030' > log/dashboard.log 2>&1"
 
 stl_generator:
   name: stl_generator

@@ -3,7 +3,7 @@ module Api
     skip_forgery_protection
 
     def usage
-      render json: ClaudeUsageService.fetch(force: params[:force] == "1")
+      render json: ClaudeUsageService.fetch
     end
 
     def history_index
