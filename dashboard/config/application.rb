@@ -41,6 +41,9 @@ module Dashboard
     # TerminalChannel may wait, because every terminal shares this worker.
     config.action_cable.worker_pool_size = 1
 
+    # The running terminals. See PtySessionStore.
+    config.x.terminals = Concurrent::Map.new
+
     # Don't generate system test files.
     config.generators.system_tests = nil
   end

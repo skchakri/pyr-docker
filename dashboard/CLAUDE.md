@@ -44,7 +44,7 @@ The parent project has a `pyr.sh` wrapper for the docker-compose lifecycle:
 ### No database
 `config/application.rb` explicitly removes `active_record`, `active_storage`, `action_mailer`, `action_mailbox`, `action_text`, and `rails/test_unit`. Only ActionCable, ActionPack, ActionView, ActiveJob, ActiveModel are loaded. **Do not add ActiveRecord models** — there is no DB connection. Persistent state lives in memory (`PtySessionStore`) or `localStorage` on the client.
 
-### Two services do all the work
+### The services that do the work
 
 **`app/services/docker_service.rb`**: single source of truth for client definitions and lifecycle. It merges two sources:
 1. **Compose services** parsed from `../docker-compose.yml`, each with a port, container name, host path and database.
@@ -59,18 +59,21 @@ Each client has a **type** that controls how start/stop/restart/logs work:
 
 When adding a new client, decide which type fits and add to the appropriate source. **Do not memoize `client_definitions` at the class level** — it caches across requests and was previously a bug; the current code intentionally rebuilds each call.
 
-**`app/services/pty_session_store.rb`**: thread-safe in-memory store of PTY sessions keyed by `"#{client}__#{type}"` (e.g. `"stampinup__console"`). Holds a 100KB ring buffer per session for scrollback replay. This is **the** mechanism that makes terminals survive page refresh. Sessions are intentionally not killed in `unsubscribed`, only by "End session". Input goes through a queue and a thread per session, because writing waits when a program doesn't read.
+**`app/services/pty_session.rb`**: one program in a terminal, with its last megabyte of output and the pages that show it. This is **the** mechanism that makes terminals survive page refresh: a page that leaves only detaches, and the program goes on until it ends or a person clicks "End session" (`stop`). `PtySessionStore` finds the running ones by `"#{client}__#{type}"` (e.g. `"stampinup__console"`).
 
 ### Terminal channel
 
 `app/channels/terminal_channel.rb` is the only ActionCable channel. On subscribe, it either:
-- **Reattaches**: if `PtySessionStore.exists?(key)`, sends the buffer as `{replay: ...}`.
+- **Reattaches**: if there is a running session, sends what the terminal showed so far as `{replay: ...}`.
 - **Reports the end**: with `params[:resume]` and no such session, sends `{exited: true}`. A page that comes back must not start a new program by accident.
-- **Spawns**: builds a shell command based on `params[:type]` (`console`, `bash`, `terminal`, `claude`, `logs`, `worker`, `scheduler`) and the client's type, then `PTY.spawn`s it. The command form differs for `pyr`/`docker_compose` (uses `docker exec`) vs `process` types (runs on the host, with the app's own Ruby).
+- **Starts one**: builds a shell command based on `params[:type]` (`console`, `bash`, `terminal`, `claude`, `logs`, `worker`, `scheduler`) and the client's type for a new `PtySession`. The command form differs for `pyr`/`docker_compose` (uses `docker exec`) vs `process` types (runs on the host, with the app's own Ruby).
 
 Things that are easy to break:
-- **All terminals share one Action Cable worker** (`worker_pool_size = 1` in `config/application.rb`). With more, letters typed quickly arrive in the wrong order. So nothing in the channel may wait; `stop_program` has a thread of its own.
-- **Interactive shells ignore TERM.** Ending a session sends Ctrl+C and Ctrl+D, then HUP, then KILL.
+- **All terminals share one Action Cable worker** (`worker_pool_size = 1` in `config/application.rb`). With more, letters typed quickly arrive in the wrong order. So nothing in the channel may wait. Input goes through a queue and a thread per session, because writing waits while a program doesn't read.
+- **Output goes to the pages directly**, under the lock of the session, and not through `ActionCable.server.broadcast`. Broadcasts go through a pool of threads, where the end of a program can overtake its last output.
+- **Never cut output in the middle of a character.** The JSON encoder refuses it, and the page waits forever. When old output is dropped, the switches in it are kept, because programs set them only once. `\e[?2004h`, for example, makes the terminal mark text as pasted.
+- **Classes in `app/` are replaced when code changes**, for example by a `git pull`. That's why the list of running terminals is in `config.x.terminals`.
+- **Interactive shells ignore TERM**, and a signal only reaches `docker exec`, not the program in the container. So ending a session types Ctrl+C and Ctrl+D, one after the other, and only then sends HUP and KILL.
 - **Programs don't get the dashboard's environment** but the one from the person's own shell (`app/services/shell_environment.rb`). Otherwise `claude` isn't found, other apps load the dashboard's gems, and with `RAILS_ENV=development` their tests run against their development database.
 
 ### Who may use it
