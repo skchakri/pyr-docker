@@ -63,7 +63,7 @@ class TerminalChannel < ApplicationCable::Channel
   def start_session
     return refuse("Unknown terminal type: #{@type}") unless (command = command_line)
 
-    @session = PtySession.new(command, page: method(:transmit), cols: (params[:cols] || 120).to_i, rows: (params[:rows] || 30).to_i)
+    @session = PtySession.new(command, page: method(:transmit), cols: params[:cols].to_i, rows: params[:rows].to_i)
     PtySessionStore.add(@key, @session)
   rescue => e
     transmit({ error: "The terminal didn't start: #{e.message}", exited: true })

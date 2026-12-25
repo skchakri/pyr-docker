@@ -32,6 +32,7 @@ dashboard_app:
   access_url: "http://acme.localhost:3030/"
   # env -i: the dashboard's own Ruby settings (GEM_HOME/BUNDLE_*) must not leak into the app.
   start_cmd: "env -i HOME=\"$HOME\" PATH=/usr/local/bin:/usr/bin:/bin TERM=xterm bash -lc '~/.rvm/bin/rvm 3.2.2 do bin/rails server -p 3030' > log/dashboard.log 2>&1"
+  log_file: log/dashboard.log
 
 stl_generator:
   name: stl_generator

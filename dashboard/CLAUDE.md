@@ -55,7 +55,7 @@ The parent project has a `pyr.sh` wrapper for the docker-compose lifecycle:
 Each client has a **type** that controls how start/stop/restart/logs work:
 - `pyr` — `docker compose -f ../docker-compose.yml up/stop <name>` (PYR clients in the main compose file)
 - `docker_compose` — `docker compose -f <compose_dir>/docker-compose.yml up/stop <service>` (apps with their own compose file, e.g. ownsites)
-- `process` — host process; status via `lsof -i :PORT`, kill via PID lookup. `log_file` says where its log is (default `log/development.log`)
+- `process` — host process; status via `lsof -i :PORT`, kill via PID lookup. `log_file` names the file that its `start_cmd` writes to. Without it, or as long as that file doesn't exist, Logs shows `log/development.log`
 
 When adding a new client, decide which type fits and add to the appropriate source. **Do not memoize `client_definitions` at the class level** — it caches across requests and was previously a bug; the current code intentionally rebuilds each call.
 
@@ -69,17 +69,17 @@ When adding a new client, decide which type fits and add to the appropriate sour
 - **Starts one**: builds a shell command based on `params[:type]` (`console`, `bash`, `terminal`, `claude`, `logs`, `worker`, `scheduler`) and the client's type for a new `PtySession`. The command form differs for `pyr`/`docker_compose` (uses `docker exec`) vs `process` types (runs on the host, with the app's own Ruby).
 
 Things that are easy to break:
-- **All terminals share one Action Cable worker** (`worker_pool_size = 1` in `config/application.rb`). With more, letters typed quickly arrive in the wrong order. So nothing in the channel may wait. Input goes through a queue and a thread per session, because writing waits while a program doesn't read.
+- **All terminals share one Action Cable worker** (`worker_pool_size = 1` in `config/application.rb`). With more, letters typed quickly arrive in the wrong order. So nothing in the channel may wait. Programs start in a thread, and input goes through a queue and a thread per session, because writing waits while a program doesn't read.
 - **Output goes to the pages directly**, under the lock of the session, and not through `ActionCable.server.broadcast`. Broadcasts go through a pool of threads, where the end of a program can overtake its last output.
 - **Never cut output in the middle of a character.** The JSON encoder refuses it, and the page waits forever. When old output is dropped, the switches in it are kept, because programs set them only once. `\e[?2004h`, for example, makes the terminal mark text as pasted.
-- **Classes in `app/` are replaced when code changes**, for example by a `git pull`. That's why the list of running terminals is in `config.x.terminals`.
+- **Classes in `app/` are replaced when code changes**, for example by a `git pull`. That's why the list of running terminals and the environment for programs are in `config.x`.
 - **Interactive shells ignore TERM**, and a signal only reaches `docker exec`, not the program in the container. So ending a session types Ctrl+C and Ctrl+D, one after the other, and only then sends HUP and KILL.
 - **Programs don't get the dashboard's environment** but the one from the person's own shell (`app/services/shell_environment.rb`). Otherwise `claude` isn't found, other apps load the dashboard's gems, and with `RAILS_ENV=development` their tests run against their development database.
 
 ### Who may use it
 
 There is no login, and a terminal is a shell on this machine. Two checks keep other websites out, so leave them on:
-- `/cable` only accepts pages served by the dashboard (`allow_same_origin_as_host`). Never set `disable_request_forgery_protection`.
+- `/cable` only accepts pages served by the dashboard: `allow_same_origin_as_host` is on and `allowed_request_origins` is empty. Without the empty list, Rails in development lets in every app on localhost. Never set `disable_request_forgery_protection`.
 - Every POST and DELETE under `/api` needs the CSRF token. The `api()` helper in the page sends it.
 
 Bind the server to localhost only, never to `0.0.0.0`.

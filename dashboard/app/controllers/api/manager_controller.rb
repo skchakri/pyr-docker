@@ -138,14 +138,15 @@ module Api
     # The `description` from the front matter of SKILL.md, or nil without that file:
     # Claude doesn't load such a folder.
     def skill_description(file)
-      return unless file.exist?
+      return unless file.file?
 
-      front = file.read(encoding: "utf-8", invalid: :replace)[/\A---\s*\n(.*?)\n---/m, 1].to_s
-      text = begin
-        YAML.safe_load(front).to_h["description"]
-      rescue Psych::Exception # often unquoted text with a colon in it, which isn't YAML
-        front[/^description:\s*(.+)$/, 1]
+      front  = file.read(encoding: "utf-8").scrub[/\A---\s*\n(.*?)\n---/m, 1].to_s
+      fields = begin
+        YAML.safe_load(front)
+      rescue Psych::Exception
+        nil # often unquoted text with a colon in it, which isn't YAML
       end
+      text = fields.is_a?(Hash) ? fields["description"] : front[/^description:\s*(.+)$/, 1]
       text.to_s.squish.truncate(200)
     end
 

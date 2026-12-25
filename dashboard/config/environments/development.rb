@@ -48,7 +48,9 @@ Rails.application.configure do
 
   # Only pages served by this dashboard may open /cable: it leads to shells on this
   # machine. Never set disable_request_forgery_protection here, it lets any website in.
+  # The list has to be empty. Without one, Rails lets in all apps on localhost.
   config.action_cable.allow_same_origin_as_host = true
+  config.action_cable.allowed_request_origins = []
 
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true

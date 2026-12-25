@@ -619,7 +619,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 async function runJob(app, action, quiet = false) {
-  jobs.set(app.name, { action });
+  const job = { action };
+  jobs.set(app.name, job);
   booting.delete(app.name);
   render();
   let result;
@@ -628,7 +629,7 @@ async function runJob(app, action, quiet = false) {
   } catch (error) {
     result = { success: false, output: error.message };
   }
-  jobs.get(app.name).finished = true;
+  job.finished = true;
   if (result.success && (action === 'start' || action === 'restart')) booting.set(app.name, { since: Date.now(), quiet });
   refresh();
   return result;
@@ -664,6 +665,7 @@ async function runAll(action) {
 
   const waiting = [...targets], failed = [];
   bulk = { action, done: 0, total: targets.length };
+  targets.forEach(app => jobs.set(app.name, { action })); // or someone starts one from its card while it waits
   // Two at a time: the server has three threads, and the page needs one for the status.
   await Promise.all([1, 2].map(async () => {
     for (let app; (app = waiting.shift());) {
@@ -828,6 +830,7 @@ class TerminalTab {
     this.label = `${this.appLabel} ${this.typeLabel}`;
     this.accent = app.brand?.accent;
     this.state = 'connecting';
+    this.typedAhead = '';
     this.pane = $('#paneTemplate').content.firstElementChild.cloneNode(true);
     if (type !== 'claude') this.pane.querySelectorAll('[data-claude]').forEach(el => el.remove());
     $('#panes').append(this.pane);
@@ -859,9 +862,10 @@ class TerminalTab {
       if (this.viewport.clientHeight === this.settledHeight) this.scrolledUp = viewportY < baseY;
     });
     this.term.onData(data => {
-      if (this.replaying) return; // xterm answers the questions in old output: nobody asked now
-      this.send({ input: data });
-      if (this.type === 'claude') this.remember(data);
+      // xterm also answers the questions it finds in old output, but nobody asks them now.
+      // Such answers begin with Esc. What the person types in the meantime is sent afterwards.
+      if (!this.replaying) this.sendTyped(data);
+      else if (!data.startsWith('\x1b')) this.typedAhead += data;
     });
     this.term.attachCustomKeyEventHandler(e => {
       const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 0 }[e.key];
@@ -916,12 +920,21 @@ class TerminalTab {
     if (replay !== undefined) {
       this.replaying = true;
       this.term.reset();
-      this.term.write(replay, () => { this.replaying = false; });
+      this.term.write(replay, () => {
+        this.replaying = false;
+        if (this.typedAhead) this.sendTyped(this.typedAhead);
+        this.typedAhead = '';
+      });
     }
     if (output) this.term.write(output);
     if (error) this.term.write(`\r\n\x1b[31m${error}\x1b[0m\r\n`);
     this.lastOutput = Date.now();
     if (exited) this.ended();
+  }
+
+  sendTyped(data) {
+    this.send({ input: data });
+    if (this.type === 'claude') this.remember(data);
   }
 
   send(data) {
@@ -1212,6 +1225,11 @@ class TerminalTab {
     const panel = this.part('history-panel'), list = this.part('history-list'), button = this.part('history');
     const url = `/api/claude/history?client=${encodeURIComponent(this.app)}`;
     let entries = [];
+    const request = async options => {
+      const { entries: found = [], error } = await api(`${url}&limit=100`, options);
+      if (error) throw new Error(error);
+      return found;
+    };
     const show = open => {
       panel.classList.toggle('is-open', open);
       button.setAttribute('aria-expanded', open);
@@ -1228,9 +1246,10 @@ class TerminalTab {
     button.addEventListener('click', async () => {
       if (panel.classList.contains('is-open')) return show(false);
       show(true);
+      this.part('history-clear').hidden = true;
       setHtml(list, html`<li class="empty">Loading</li>`);
       try {
-        entries = (await api(`${url}&limit=100`)).entries || [];
+        entries = await request();
         draw();
       } catch (error) {
         setHtml(list, html`<li class="empty">${error.message}</li>`);
@@ -1240,9 +1259,12 @@ class TerminalTab {
     this.part('history-close').addEventListener('click', () => show(false));
     this.part('history-clear').addEventListener('click', async () => {
       if (!await ask({ title: 'Delete all earlier prompts?', text: `The list for ${this.appLabel} will be empty. Claude's own conversations stay.`, yes: 'Delete all' })) return;
-      await api(url, { method: 'DELETE' }).catch(() => {});
-      entries = [];
-      draw();
+      try {
+        entries = await request({ method: 'DELETE' });
+        draw();
+      } catch (error) {
+        toast(`Couldn't delete the earlier prompts. ${error.message}`, { type: 'error' });
+      }
     });
     list.addEventListener('click', async e => {
       const { copy: copied, send } = e.target.closest('button')?.dataset || {};

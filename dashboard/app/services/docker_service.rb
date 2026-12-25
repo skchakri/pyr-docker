@@ -171,10 +171,12 @@ class DockerService
       end
     end
 
-    # Log of a `process` app. Docker apps log through `docker compose logs`.
+    # Log of a `process` app: what its start_cmd writes, or Rails' own log if the app was
+    # never started from here. Docker apps log through `docker compose logs`.
     def log_file(name)
       config = client_definitions.fetch(name)
-      File.expand_path(config[:log_file].presence || "log/development.log", config[:host_path])
+      files  = [ config[:log_file], "log/development.log" ].compact_blank.map { |file| File.expand_path(file, config[:host_path]) }
+      files.find { |file| File.exist?(file) } || files.first
     end
 
     # Status is cached for a few seconds. Call this after a start or stop, so the

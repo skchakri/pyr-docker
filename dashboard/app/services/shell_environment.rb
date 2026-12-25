@@ -23,7 +23,7 @@ class ShellEnvironment
     # Asks the shell once, because starting it can take seconds. After a change in the shell's
     # settings the dashboard needs a restart.
     def variables
-      @mutex.synchronize { @variables ||= ask_shell || fallback }
+      @mutex.synchronize { Rails.configuration.x.shell_environment ||= ask_shell || fallback }
     end
 
     private
@@ -40,19 +40,21 @@ class ShellEnvironment
     # In a session of its own (setsid), so that it can't take over the terminal of `bin/dev`.
     def ask_shell
       mark = SecureRandom.hex
-      io = IO.popen(basics, [ "setsid", ENV["SHELL"].presence || "/bin/bash", "-lic", "echo #{mark}; env -0; echo #{mark}" ],
-                    unsetenv_others: true, in: File::NULL, err: File::NULL)
+      reader, writer = IO.pipe(binmode: true) # a variable can hold any bytes
+      pid = spawn(basics, "setsid", ENV["SHELL"].presence || "/bin/bash", "-lic", "echo #{mark}; env -0; echo #{mark}",
+                  unsetenv_others: true, in: File::NULL, out: writer, err: File::NULL)
+      reaper = Process.detach(pid)
+      writer.close
       Timeout.timeout(TIME_LIMIT) do
-        io.readline("#{mark}\n") # skips what the shell's own files print
-        io.readline("#{mark}\n").chomp("#{mark}\n").split("\0").to_h { |pair| pair.split("=", 2) }
+        reader.readline("#{mark}\n") # skips what the shell's own files print
+        reader.readline("#{mark}\n").chomp("#{mark}\n").split("\0").to_h { |pair| pair.split("=", 2) }
       end
-    rescue Timeout::Error
-      Process.kill("KILL", -io.pid) # with everything it has started
-      nil
-    rescue SystemCallError, EOFError
+    rescue Timeout::Error, SystemCallError, EOFError
       nil
     ensure
-      io&.close
+      reader&.close
+      # It ends by itself after the answer. If it hangs, it goes with all that it has started.
+      Process.kill("KILL", -pid) rescue nil if reaper && !reaper.join(1)
     end
   end
 end

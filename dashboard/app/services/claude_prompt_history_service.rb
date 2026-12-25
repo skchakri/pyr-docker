@@ -4,6 +4,9 @@ require "json"
 # per-client. Entries are JSON blobs with {text, at, source} pushed onto a
 # Redis list via LPUSH and capped by LTRIM so the list never grows unbounded.
 #
+# Without Redis, `add` returns false, because the prompt itself still works. The other
+# methods raise Redis::BaseError.
+#
 # Storage layout (Redis db 9):
 #   pyr:claude_prompts:<client>     list of JSON strings, newest first
 class ClaudePromptHistoryService
@@ -44,25 +47,17 @@ class ClaudePromptHistoryService
 
       entries = REDIS.lrange(list_key(client), offset, offset + limit - 1)
       entries.map { |raw| parse(raw) }.compact
-    rescue Redis::BaseError => e
-      Rails.logger.warn("[ClaudePromptHistory] list failed: #{e.message}")
-      []
     end
 
     def clear(client:)
       return false unless valid_client?(client)
       REDIS.del(list_key(client))
       true
-    rescue Redis::BaseError => e
-      Rails.logger.warn("[ClaudePromptHistory] clear failed: #{e.message}")
-      false
     end
 
     def count(client:)
       return 0 unless valid_client?(client)
       REDIS.llen(list_key(client))
-    rescue Redis::BaseError
-      0
     end
 
     private

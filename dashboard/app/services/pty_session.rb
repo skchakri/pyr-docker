@@ -17,6 +17,8 @@ class PtySession
   SWITCH = /\e\[\?([\d;]+)([hl])/
 
   # A page is anything with a `call` that takes a message and returns false when it's gone.
+  # The program starts in a thread, because TerminalChannel must not wait: after the start of
+  # the server it takes seconds until the environment for programs is known.
   def initialize(command, page:, cols:, rows:)
     @lock     = Mutex.new
     @pages    = [ page ]
@@ -24,11 +26,10 @@ class PtySession
     @switches = {}
     @ended    = false
     @input    = Queue.new
-    @reader, @writer, @pid = PTY.spawn(ShellEnvironment.for_programs, command)
-    @reaper   = Process.detach(@pid) # cleans up after the program
+    @size     = [ 30, 120 ]
     resize(cols, rows)
-    Thread.new { pass_on_input }
-    Thread.new { pass_on_output }
+    environment = ShellEnvironment # threads of our own must not load classes
+    Thread.new { run(command, environment) }
   end
 
   def ended? = @ended
@@ -56,9 +57,12 @@ class PtySession
   end
 
   def resize(cols, rows)
-    @reader.winsize = [ rows, cols ] if cols.positive? && rows.positive?
-  rescue Errno::EIO, IOError
-    nil # the program ended a moment ago
+    return unless cols.positive? && rows.positive?
+
+    @lock.synchronize do
+      @size = [ rows, cols ]
+      apply_size
+    end
   end
 
   # Ctrl+C and Ctrl+D first, as a person would do it: inside a container the program would
@@ -67,6 +71,8 @@ class PtySession
   # window closes (shells ignore TERM), and KILL if that doesn't help either.
   def stop
     finish
+    return unless @pid # it hadn't started yet, and now it won't
+
     Thread.new do # this can take seconds
       [ "\x03", "\x04" ].cycle(3) do |key|
         @writer.write_nonblock(key) rescue nil
@@ -83,6 +89,35 @@ class PtySession
   end
 
   private
+
+  def run(command, environment)
+    return unless start(command, environment)
+
+    Thread.new { pass_on_input }
+    pass_on_output
+  end
+
+  # Returns nil if there's no program: it couldn't start, or the person ended it before.
+  def start(command, environment)
+    variables = environment.for_programs
+    @lock.synchronize do
+      next if @ended
+
+      @reader, @writer, @pid = PTY.spawn(variables, command)
+      @reaper = Process.detach(@pid) # cleans up after the program
+      apply_size
+      true
+    end
+  rescue => e
+    finish "The terminal didn't start: #{e.message}"
+    nil
+  end
+
+  def apply_size
+    @reader&.winsize = @size
+  rescue Errno::EIO, IOError
+    nil # the program ended a moment ago
+  end
 
   # Writing waits when the program doesn't read, so it has a thread and a queue.
   def pass_on_input
