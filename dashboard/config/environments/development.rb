@@ -46,8 +46,9 @@ Rails.application.configure do
   # Annotate rendered view with file names.
   config.action_view.annotate_rendered_view_with_filenames = true
 
-  # Allow Action Cable from same origin
-  config.action_cable.disable_request_forgery_protection = true
+  # Only pages served by this dashboard may open /cable: it leads to shells on this
+  # machine. Never set disable_request_forgery_protection here, it lets any website in.
+  config.action_cable.allow_same_origin_as_host = true
 
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true

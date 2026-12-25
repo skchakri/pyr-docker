@@ -19,7 +19,8 @@ dashboard:
   host_path: /home/kalyan/pyr-docker/dashboard
   database: "(none)"
   type: process
-  start_cmd: "PORT=3000 bin/rails server -b 0.0.0.0 -p 3000 > log/dashboard.log 2>&1"
+  # Only on this machine, never on 0.0.0.0: the dashboard opens terminals on the host.
+  start_cmd: "PORT=3000 bin/rails server -p 3000 > log/dashboard.log 2>&1"
 
 dashboard_app:
   name: dashboard_app

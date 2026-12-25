@@ -1,7 +1,5 @@
 module Api
   class ClaudeController < ApplicationController
-    skip_forgery_protection
-
     def usage
       render json: ClaudeUsageService.fetch
     end

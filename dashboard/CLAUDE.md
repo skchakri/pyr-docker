@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Rails 8.1 control dashboard for managing Docker containers across multiple PYR Rails clients (and a few non-PYR Rails apps). It lives in `/home/kalyan/pyr-docker/dashboard/` inside the larger `pyr-docker/` project — the dashboard's parent directory contains the `docker-compose.yml` it controls.
+A Rails 8.1 control dashboard for starting, stopping and working on the PYR Rails clients and the personal apps on this machine: one card per app, with terminals (console, logs, Claude, ...) below the cards. It lives in `/home/kalyan/pyr-docker/dashboard/` inside the larger `pyr-docker/` project — the dashboard's parent directory contains the `docker-compose.yml` it controls.
 
 ## Common commands
 
@@ -14,6 +14,7 @@ bin/dev                        # exec rails server (reads PORT env if set)
 bin/rails server -p 3000
 
 # Lint / security
+bin/ci                         # setup and all of the below
 bin/rubocop -f github
 bin/brakeman --no-pager
 bin/bundler-audit
@@ -23,7 +24,9 @@ bin/importmap audit
 bin/setup                      # bundle install, clears logs/tmp, restarts server
 ```
 
-There are **no tests** in this repo. CI (`.github/workflows/ci.yml`) runs only the linters and security scanners above.
+There are **no tests** in this repo, and GitHub never runs `.github/workflows/ci.yml`: it only looks for workflows at the top of the repository. So run `bin/ci` yourself. Brakeman reports ten known warnings (as of December 2026): two about Ruby 3.2, which gets no more fixes, and eight about shell commands and paths. Those are built from app names that are looked up in the config files first.
+
+On the dev machine the dashboard runs as the systemd user service `pyr-dashboard`, with `RAILS_ENV=development` and a short `PATH`. `systemctl --user restart pyr-dashboard` ends all open terminals and the host apps that were started from their cards.
 
 The parent project has a `pyr.sh` wrapper for the docker-compose lifecycle:
 ```bash
@@ -43,36 +46,62 @@ The parent project has a `pyr.sh` wrapper for the docker-compose lifecycle:
 
 ### Two services do all the work
 
-**`app/services/docker_service.rb`** — single source of truth for client definitions and lifecycle. It merges two sources:
-1. **PYR clients** parsed from `../docker-compose.yml` (stampinup, partylite, avon, naturessunshine, monat, profvault). Each has a port, container name, host path, database, and git branch.
-2. **Extra clients** from `config/extra_clients.yml` — currently `ownsites` (a separate `docker_compose` app).
+**`app/services/docker_service.rb`**: single source of truth for client definitions and lifecycle. It merges two sources:
+1. **Compose services** parsed from `../docker-compose.yml`, each with a port, container name, host path and database.
+2. **Extra clients** from `config/extra_clients.yml`: apps with a compose file of their own, and apps that run on the host.
+
+`config/brands.yml` has the name, logo and colours for each card. `clients` adds the live part: container state, whether the port answers (`serving`), git branch and number of changed files, running terminals (`sessions`), whether there is a Gemfile (`gemfile`), and whether this is the dashboard that is answering (`own`). `stop` and `restart` refuse for `own`: the dashboard can't end itself and still answer.
 
 Each client has a **type** that controls how start/stop/restart/logs work:
 - `pyr` — `docker compose -f ../docker-compose.yml up/stop <name>` (PYR clients in the main compose file)
 - `docker_compose` — `docker compose -f <compose_dir>/docker-compose.yml up/stop <service>` (apps with their own compose file, e.g. ownsites)
-- `process` — host process; status via `lsof -i :PORT`, kill via PID lookup
+- `process` — host process; status via `lsof -i :PORT`, kill via PID lookup. `log_file` says where its log is (default `log/development.log`)
 
 When adding a new client, decide which type fits and add to the appropriate source. **Do not memoize `client_definitions` at the class level** — it caches across requests and was previously a bug; the current code intentionally rebuilds each call.
 
-**`app/services/pty_session_store.rb`** — thread-safe in-memory store of PTY sessions keyed by `"#{client}__#{type}"` (e.g. `"stampinup__console"`). Holds a 100KB ring buffer per session for scrollback replay. This is **the** mechanism that makes terminals survive page refresh. Sessions are intentionally not killed in `unsubscribed` — only via the explicit kill button.
+**`app/services/pty_session_store.rb`**: thread-safe in-memory store of PTY sessions keyed by `"#{client}__#{type}"` (e.g. `"stampinup__console"`). Holds a 100KB ring buffer per session for scrollback replay. This is **the** mechanism that makes terminals survive page refresh. Sessions are intentionally not killed in `unsubscribed`, only by "End session". Input goes through a queue and a thread per session, because writing waits when a program doesn't read.
 
 ### Terminal channel
 
 `app/channels/terminal_channel.rb` is the only ActionCable channel. On subscribe, it either:
-- **Reattaches**: if `PtySessionStore.exists?(key)`, replays the buffer and sends `{reattached: true}` so the UI shows the green "live" dot.
-- **Spawns**: builds a shell command based on `params[:type]` (`console`, `bash`, `terminal`, `logs`, `worker`, `scheduler`) and the client's type, then `PTY.spawn`s it. The command form differs for `pyr`/`docker_compose` (uses `docker exec`) vs `process` types (runs on host).
+- **Reattaches**: if `PtySessionStore.exists?(key)`, sends the buffer as `{replay: ...}`.
+- **Reports the end**: with `params[:resume]` and no such session, sends `{exited: true}`. A page that comes back must not start a new program by accident.
+- **Spawns**: builds a shell command based on `params[:type]` (`console`, `bash`, `terminal`, `claude`, `logs`, `worker`, `scheduler`) and the client's type, then `PTY.spawn`s it. The command form differs for `pyr`/`docker_compose` (uses `docker exec`) vs `process` types (runs on the host, with the app's own Ruby).
 
-The read thread broadcasts output to `pty_session_<key>` and writes it into the ring buffer simultaneously, so a fresh subscriber gets the full scrollback. **`unsubscribed` deliberately does NOT kill the PTY** — that's the whole point of the persistence design.
+Things that are easy to break:
+- **All terminals share one Action Cable worker** (`worker_pool_size = 1` in `config/application.rb`). With more, letters typed quickly arrive in the wrong order. So nothing in the channel may wait; `stop_program` has a thread of its own.
+- **Interactive shells ignore TERM.** Ending a session sends Ctrl+C and Ctrl+D, then HUP, then KILL.
+- **Programs don't get the dashboard's environment** but the one from the person's own shell (`app/services/shell_environment.rb`). Otherwise `claude` isn't found, other apps load the dashboard's gems, and with `RAILS_ENV=development` their tests run against their development database.
+
+### Who may use it
+
+There is no login, and a terminal is a shell on this machine. Two checks keep other websites out, so leave them on:
+- `/cable` only accepts pages served by the dashboard (`allow_same_origin_as_host`). Never set `disable_request_forgery_protection`.
+- Every POST and DELETE under `/api` needs the CSRF token. The `api()` helper in the page sends it.
+
+Bind the server to localhost only, never to `0.0.0.0`.
+
+### Claude usage and setup
+
+- The usage in the header comes from `tmp/claude_usage.json`. Claude Code gives these numbers only to its status line, so `bin/save-claude-usage` has to be called from the status line script. Until then the header offers "Connect Claude usage".
+- "Claude setup" (`Api::ManagerController`) reads Claude Code's files, but changes plugins and MCP servers through the `claude` command, because running sessions write to the same files. `~/.claude/skills/synced` belongs to Claude Code (skills from claude.ai) and is left alone.
 
 ### Frontend
 
-Single-page vanilla JS in `app/views/dashboard/index.html.erb` (~425 lines, all logic in one inline `<script>`). No framework — no Stimulus, no Turbo Drive, no React. Uses:
-- `fetch()` against `/api/clients/...` for REST calls
-- A custom minimal ActionCable WebSocket client (not the `@rails/actioncable` JS lib)
+One page: `app/views/dashboard/index.html.erb`, with all logic in one inline `<script>`. No framework: no Stimulus, no Turbo Drive, no React. Icons are in `_icons.html.erb` (`icon("name")` in ERB and in the script). It uses:
+- `api()` for all requests. It throws an `Error` with a sentence that can be shown to the person
+- ``html`...` `` for all markup made in the script. It escapes every value, and drops `false`, `null` and `undefined` (use `String(value)` for `aria-checked` and the like)
+- `setHtml()`, which only touches the page when the content changed and keeps the focus. The cards are updated piece by piece on every poll, so never rebuild the whole grid
+- `toast()`, `ask()` (instead of `confirm`) and `showOutput()` for messages and questions. No `alert`, no `window.open`
+- A small ActionCable client in `TerminalTab` (not the `@rails/actioncable` lib), which reconnects by itself
 - `xterm.js` from CDN (v5.5.0) with `FitAddon` and `WebLinksAddon`
-- `localStorage` key `pyr_open_terminals` to remember which client/type sessions to reattach on page load
+- `localStorage`: `pyr_dashboard_group`, `pyr_card_order_v2`, `pyr_card_buttons`, `pyr_open_terminals`, `pyr_terminal_full`, `pyr_input_queues`, `pyr_claude_settings`
 
-The terminal UI is a two-row tab bar: top row = client tabs, second row = type sub-tabs (console / bash / logs / worker / scheduler / terminal) with a green pulsing "live" dot, a kill button (■), and a close button (×). Only one pane is visible at a time inside `.terminal-panes`. The whole layout is `flex-direction: column` from `<body>` down so the terminal fills remaining viewport height under the cards — **do not break this flex chain** when editing CSS, or the terminal will either collapse to zero height or push cards off-screen (both have happened).
+Terminals are one row of tabs, one per client and type, with the tools for the open one on the right. The × only closes the tab, and the program goes on (except for logs); "End session" ends it. Only one pane is visible at a time inside `.terminal-panes`, and xterm can only measure a visible one: show the tab first, then call `start()` or `fit()`.
+
+The whole layout is `flex-direction: column` from `<body>` down so the terminal fills remaining viewport height under the cards. **Do not break this flex chain** when editing CSS, or the terminal will either collapse to zero height or push cards off-screen (both have happened). Below 760px width or 480px height the page scrolls as a whole instead.
+
+Colours and sizes are variables at the top of `application.css`. A card gets its colours from `brands.yml` as `--c-bg`, `--c-fg`, `--c-accent` and `--c-on-accent`.
 
 ### Auto-login (`/api/clients/:name/dev_login`)
 
@@ -81,8 +110,9 @@ The terminal UI is a two-row tab bar: top row = client tabs, second row = type s
 ## Configuration
 
 - `config/cable.yml` — `async` adapter in dev (in-process), `redis` in production
-- `config/routes.rb` — mounts `/cable`, declares `Api::ClientsController` member routes (`start`, `stop`, `restart`, `logs`, `dev_login`), root → `dashboard#index`
-- `config/extra_clients.yml` — non-PYR client definitions (currently just ownsites)
+- `config/routes.rb` — mounts `/cable`, the `/api` routes for apps, Claude usage, prompt history and Claude setup, root → `dashboard#index`
+- `config/extra_clients.yml` — apps that aren't in `../docker-compose.yml`
+- `config/brands.yml` — name, logo and colours of each card
 - `../docker-compose.yml` — authoritative source of PYR client services; `DockerService` parses it
 - `../pyr_override_config.yml` — mounted into PYR containers as `/opt/.pyr/config.yml`
 
